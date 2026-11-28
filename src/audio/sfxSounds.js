@@ -22,7 +22,9 @@ export function createSfx(engine, synth, rnd = Math.random) {
     gateOpen(d, t, v, r) { synth.tone(d, 520 * r, t, 0.35, 0.1 * v, 'triangle', 300, 0.35); synth.noise(d, 0.3, t, 'bandpass', 3200, 1500, 0.18 * v, 0.003, 3, 0.35);
       synth.tone(d, 420 * r, t + 0.5, 2.2, 0.06 * v, 'sawtooth', 300 * r, 0.3); synth.noise(d, 2.2, t + 0.5, 'bandpass', 900 * r, 550 * r, 0.14 * v, 0.2, 8, 0.3); },
     // --- passos: cada superfície té el seu caràcter ---
-    stepCobble(d, t, v, r) { synth.noise(d, 0.09, t, 'bandpass', 1800 * r, 900, 0.3 * v, 0.002, 1.1, 0.04); synth.tone(d, 170 * r, t, 0.12, 0.2 * v, 'sine', 110, 0.04); },
+    // Fase G.2: més suau i esmorteït (abans: atac de 2 ms, banda a 1800 Hz i cop greu a 170 Hz = «esclops»). Ara: atac de 12 ms, banda més greu i ampla de Q baixa,
+    // un tros de «terra» discret i uns ~65 % menys de nivell. Només l'empedrat; la resta de superfícies queden com estaven.
+    stepCobble(d, t, v, r) { synth.noise(d, 0.11, t, 'bandpass', 950 * r, 520, 0.11 * v, 0.012, 0.7, 0.07); synth.tone(d, 120 * r, t, 0.1, 0.07 * v, 'sine', 80, 0.05); },
     stepWood(d, t, v, r) { synth.noise(d, 0.14, t, 'bandpass', 420 * r, 260, 0.3 * v, 0.003, 1.4, 0.08); synth.tone(d, 105 * r, t, 0.2, 0.28 * v, 'triangle', 70, 0.08); if (rnd() < 0.12) synth.tone(d, 300 * r, t + 0.05, 0.3, 0.025 * v, 'sawtooth', 200 * r, 0.1); },
     stepDirt(d, t, v, r) { synth.noise(d, 0.16, t, 'lowpass', 700 * r, 300, 0.26 * v, 0.02, 0.7, 0.02); synth.tone(d, 80 * r, t, 0.12, 0.1 * v, 'sine', 55, 0.02); },
     stepGravel(d, t, v, r) { for (let k = 0; k < 4; k++) synth.noise(d, 0.06, t + k * 0.035 * rnd() + k * 0.02, 'bandpass', (2600 + rnd() * 1800) * r, 2200, 0.1 * v, 0.003, 1.6, 0.03); synth.noise(d, 0.12, t, 'lowpass', 500, 250, 0.12 * v, 0.01, 0.7, 0.03); },

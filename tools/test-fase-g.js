@@ -215,4 +215,27 @@ const cs = read('src/audio/cryptSounds.js'); ok(/Fase G: si es passa un motor co
   { const eng = E.createAudioEngine({ AudioCtor: FakeCtx }); eng.unlock(); const a = AMB.createAmbience(eng, createSynth(eng), rng(8)); a.setZone('outdoor'); const g0 = a.gustCount; for (let i = 0; i < 5000; i++) a.update(0); ok(a.gustCount === g0, 'J16 en pausa no hi ha ràfegues'); }
   // Fitxers que no s'han de tocar
   const mainTxt = read('src/main.js'); ok(/createAudioSystem\(\{/.test(mainTxt) && !/OUTDOOR_WIND|gustCount/.test(mainTxt), 'J17 main.js no s\'ha tocat'); }
+
+// ===== K. Passos sobre l'empedrat: més suaus (Fase G.2) =====
+{ const crypto = await import('node:crypto'); const src = read('src/audio/sfxSounds.js'); const line = (n) => src.split('\n').find((l) => l.startsWith(`    ${n}(`)) || '';
+  const md5 = (x) => crypto.createHash('md5').update(x + '\n').digest('hex').slice(0, 12);
+  const FROZEN = { stepWood: 'a3715b7d2a60', stepDirt: '343ad0686b58', stepGravel: 'bee9732333ca', stepStone: '8ebcc143ff74', stepCrypt: '6429bbc21a08' };
+  for (const [n, h] of Object.entries(FROZEN)) ok(md5(line(n)) === h, `K1 ${n} no ha canviat`);
+  // Espia de síntesi: recull els paràmetres reals del so de l'empedrat (rnd = 0,5 → sense variació)
+  const calls = []; const spy = { noise: (...a) => calls.push(['noise', ...a.slice(1)]), tone: (...a) => calls.push(['tone', ...a.slice(1)]) };
+  const fakeEng = { ctx: { currentTime: 0 }, buses: { sfx: {} } };
+  const sf = createSfx(fakeEng, spy, () => 0.5); ok(sf.step('cobble', 1), 'K2 l\'empedrat sona');
+  const nz = calls.filter((c) => c[0] === 'noise'); const tn = calls.filter((c) => c[0] === 'tone');
+  // noise: (seconds, t0, type, f0, f1, peak, attack, q, send)   tone: (freq, t0, dur, peak, type, slideTo, send)
+  const peak = nz.reduce((a, c) => a + c[6], 0) + tn.reduce((a, c) => a + c[4], 0);
+  ok(peak <= 0.2, `K3 nivell total de l'empedrat ${peak.toFixed(2)} (abans 0,50; objectiu ≤ 0,20)`);
+  ok(nz.every((c) => c[7] >= 0.01), 'K4 atac suau (≥ 10 ms): sense cop sec');
+  ok(nz.every((c) => c[4] <= 1200 && c[5] <= 1200 && c[8] <= 1.0), 'K5 soroll més greu i sense ressonància aguda (≤ 1200 Hz, Q ≤ 1)');
+  ok(tn.every((c) => c[1] <= 140 && c[4] <= 0.1), 'K6 component greu discret (≤ 140 Hz, nivell ≤ 0,1)');
+  const dur = Math.max(...nz.map((c) => c[1]), ...tn.map((c) => c[3])); ok(dur <= 0.15, 'K7 trepitjada curta (no queda cua)');
+  // volum relatiu: l\'empedrat ja no és la superfície més forta
+  const lvl = (name) => { const cs = []; const sp = { noise: (...a) => cs.push(a[6]), tone: (...a) => cs.push(a[4]) }; createSfx(fakeEng, sp, () => 0.5).step(name, 1); return cs.reduce((a, b) => a + b, 0); };
+  ok(lvl('cobble') < lvl('stone') && lvl('cobble') < lvl('wood'), `K8 l\'empedrat (${lvl('cobble').toFixed(2)}) és més suau que pedra interior (${lvl('stone').toFixed(2)}) i fusta (${lvl('wood').toFixed(2)})`);
+  ok(sf.has('stepCobble') && STEP_SURFACES.includes('cobble'), 'K9 la superfície empedrat segueix existint');
+  ok(!/stepCobble|cobble/.test(read('src/main.js').replace(/audioZones/g, '')) , 'K10 main.js no s\'ha tocat'); }
 console.log(`Fase G: ${pass} correctes, ${fail} fallides`); process.exit(fail ? 1 : 0);
