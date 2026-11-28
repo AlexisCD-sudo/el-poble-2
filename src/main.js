@@ -17,6 +17,9 @@ import { BELFRY } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
 import { createNoteView } from './ui/noteView.js';
 import { createCryptSounds } from './audio/cryptSounds.js';
+import { createAudioEngine } from './audio/audioEngine.js';
+import { createAudioSystem } from './audio/audioSystem.js';
+import { createZoneClassifier } from './audio/audioZones.js';   // Fase G
 // Fase D.3.1: menú de pausa, desar/carregar, documents i mapa (cada cosa al seu mòdul; aquí només es connecten)
 import { createPauseController } from './game/pauseState.js';
 import { captureState, canSave, applyState, readSave, writeSave, formatSavedAt } from './game/saveGame.js';
@@ -445,7 +448,8 @@ const doorOccluders = buildColliders({ BUILDINGS, WALLS, PROPS: [], FURNITURE: [
 const cryptOccluders = buildColliders({ BUILDINGS: [], WALLS: [], PROPS: [], CRYPT_WALLS }).filter((c) => !c.id.startsWith('CH-N-B-')); // les peces de CH-N-B no són obstacles de visió
 const gameplay = createGameplay({ KEYS, SECRET_DOOR, churchDoor, houseDoors, occluders: doorOccluders, playerRadius: PLAYER_RADIUS, crypt: { def: CRYPT, occluders: cryptOccluders }, cemeteryGate: { gate: cemeteryGate, def: CEM_GATE, mech: CEM_GATE_MECH }, mausoleum: { mau: mausoleum, occluders: mausoleum.colliders.filter((c) => c.id !== 'MAU-PEDESTAL' && c.id !== 'MAU-LEAF') }, belfry: { bel: belfry } });
 const cryptVisual = village.crypt;            // geometria i animacions de la cripta (grup propi, fora del poble)
-const cryptSounds = createCryptSounds();
+const audioEngine = createAudioEngine({ storage: (() => { try { return window.localStorage; } catch (e) { return null; } })() });   // Fase G: un sol context d'àudio
+const cryptSounds = createCryptSounds(audioEngine);
 const noteView = createNoteView(CRYPT);
 // Fase D.4: sota terra la llum ambiental passa a un to CÀLID (el de les espelmes) i una mica més alta; a la superfície no canvia res.
 const baseHemiSky = hemiLight.color.clone(); const baseHemiGround = hemiLight.groundColor.clone();
@@ -702,13 +706,14 @@ function requestLock() {
   const r = renderer.domElement.requestPointerLock();
   if (r && typeof r.catch === 'function') r.catch(() => { pause.onLockError(); pauseMenu.setHint('El navegador no ha deixat recuperar el ratolí. Torna a fer clic a "Tornar al joc".'); });
 }
-overlay.addEventListener('click', () => { requestLock(); });
+overlay.addEventListener('click', () => { audioEngine.unlock(); requestLock(); });
 
 // Aquest esdeveniment salta quan el ratolí es captura o s'allibera. ESC amb el ratolí capturat NOMÉS el desactiva (el navegador no
 // envia cap `keydown`): per això la pausa neix aquí (Fase D.3.1). Mentre hi ha pausa, el joc no avança (vegeu animate()).
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   pause.onLockChange(locked);
+  if (locked) { audioEngine.unlock(); audio.onResume(); } else audio.onPause();   // Fase G: l'àudio es crea amb el clic i se suspèn en pausa
   if (!locked) leaveSlabMode(true);   // Fase E: en pausa el tauler es tanca a l'instant (l'estat de les lloses es manté)
   if (locked) {
     overlay.style.display = 'none'; pauseMenu.hide();
@@ -933,7 +938,7 @@ function doLoad() {
   if (r.status !== 'ok') return { ok: false, message: 'La partida desada està malmesa i no es pot carregar.' };
   const res = applyState(saveCtx(), r.data, saveDefs);
   if (!res.ok) { console.warn('Càrrega refusada:', res.errors); return { ok: false, message: res.error }; }
-  refreshWorld();
+  refreshWorld(); audio.rebase();
   return { ok: true, message: 'Partida carregada. Prem "Tornar al joc" per continuar.' };
 }
 const pauseMenu = createPauseMenu({
@@ -942,12 +947,18 @@ const pauseMenu = createPauseMenu({
     getInventory: () => inventoryEntries({ KEYS, CRYPT, MAUSOLEUM, keyDescription: (k) => KEY_DESCRIPTIONS[k.material] }, gameplay.inventory.list().map((i) => i.id)),
     getDocuments: () => documentEntries(documents.list()),
     getMap: () => { trackProgress(); return buildMapModel(mapData, mapProgress, getPose(), mapFlags()); },
+    audio: { get: (c) => audioEngine.getStep(c), set: (c, v) => { audioEngine.setStep(c, v); if (c === 'sfx') audio.sfx.step('stone', 1); } },   // Fase G: pestanya «So»
     getSaveInfo: () => { const r = readSave(storage || { getItem: () => { throw new Error('sense emmagatzematge'); } }); return { status: r.status, savedAt: r.data && r.data.savedAt }; },
   },
   actions: { resume: () => pause.resume(), save: doSave, load: doLoad },
 });
+const audio = createAudioSystem({   // Fase G: ambients, passos, sons d'interacció i música (observa l'estat; no toca cap mecànica)
+  engine: audioEngine, cryptSounds, game: gameplay, secretKeys: SECRET_DOOR.slots.map((q) => q.key), containerKinds: Object.fromEntries(KEYS.map((k) => [k.container, k.reveal])),
+  classifier: createZoneClassifier({ zones: mapData.zones, mausoleum: MAUSOLEUM, belfry: BELFRY }),
+  flags: () => ({ slabOn: slab.state !== 'off', mauSolved: mausoleum.puzzle.solved, mauSecret: mausoleum.secretOpen(), bells: belfry.solved, sd: gameplay.secretDoor.state === 'open', crypt: gameplay.crypt.puzzle.solved() }),
+});
 // Eina de depuració per a proves en navegador (consola: window.__forgottenVillage); el joc no la fa servir
-window.__forgottenVillage = { pause, documents, mausoleum, belfry, slab, getPose, setPose, refreshWorld, doSave, doLoad, gameplay, mapProgress, get gameTime() { return gameTime; } };
+window.__forgottenVillage = { audio, pause, documents, mausoleum, belfry, slab, getPose, setPose, refreshWorld, doSave, doLoad, gameplay, mapProgress, get gameTime() { return gameTime; } };
 
 // -----------------------------------------------------
 // 11. REDIMENSIONAT DE LA FINESTRA
@@ -976,6 +987,7 @@ function animate() {
   const gdt = pause.started ? pause.gameDt(dt) : dt; // abans del primer clic el món «respira» (el jugador no es pot moure)
   if (gdt > 0) {
     updatePlayer(gdt);
+    audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' });
     sky.update(gdt, camera, gameTime); // el cel segueix la càmera (després de moure-la)
   }
   renderer.render(scene, camera);

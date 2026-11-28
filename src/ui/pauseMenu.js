@@ -65,6 +65,13 @@ const CSS = `
 .fv-note.fv-ok { border-color: #3d5028; color: #22331a; }
 .fv-note.fv-err { border-color: #6b2a22; color: #5a1f19; }
 .fv-p { font-size: ${SMALL}px; line-height: 1.25; margin: 6px 0; }
+.fv-vol { display: flex; align-items: center; gap: 14px; padding: 8px 12px; margin-bottom: 10px; border: 2px solid #5a4630; background: rgba(255,248,225,0.22); }
+.fv-vol-name { font-family: ${FONT}; font-size: ${BIG}px; line-height: 1.1; width: 170px; flex: none; }
+.fv-pips { display: flex; gap: 8px; align-items: center; }
+.fv-pip { width: 34px; height: 34px; padding: 0; cursor: pointer; border: 2px solid #3a2b1d; background: rgba(43,32,19,0.12); }
+.fv-pip.fv-on { background: linear-gradient(#5a3b2a, #43291c); border-color: #2a1810; }
+.fv-pip:hover, .fv-pip:focus-visible { outline: 2px solid #7a2a22; }
+.fv-pip.fv-mute { width: 44px; font-family: ${FONT}; font-size: ${SMALL}px; line-height: 1; color: ${INK}; }
 @media (max-width: 720px) { .fv-frame { flex-direction: column; height: 96vh; } .fv-nav { width: auto; flex-direction: row; flex-wrap: wrap; padding: 8px; } .fv-title { display: none; } .fv-spacer { display: none; } .fv-map { flex-direction: column; } }
 `;
 
@@ -103,7 +110,8 @@ export function createPauseMenu({ model, actions, drawMap, parent = document.bod
   const frame = el('div', 'fv-frame'); const nav = el('div', 'fv-nav'); const content = el('div', 'fv-content');
   nav.appendChild(el('div', 'fv-title', 'Pausa'));
   const buttons = {};
-  for (const [id, text] of TABS) { const b = el('button', 'fv-btn', text); b.type = 'button'; b.dataset.tab = id; b.addEventListener('click', () => api.select(id)); nav.appendChild(b); buttons[id] = b; }
+  const tabList = model.audio ? [...TABS, ['so', 'So']] : TABS;   // Fase G: la pestanya «So» només hi és si el joc té àudio
+  for (const [id, text] of tabList) { const b = el('button', 'fv-btn', text); b.type = 'button'; b.dataset.tab = id; b.addEventListener('click', () => api.select(id)); nav.appendChild(b); buttons[id] = b; }
   nav.appendChild(el('div', 'fv-spacer'));
   const resumeBtn = el('button', 'fv-btn fv-resume', 'Tornar al joc'); resumeBtn.type = 'button'; resumeBtn.dataset.action = 'resume';
   resumeBtn.addEventListener('click', () => actions.resume());
@@ -185,10 +193,24 @@ export function createPauseMenu({ model, actions, drawMap, parent = document.bod
     content.appendChild(b); content.appendChild(noteBox());
   }
 
+  // Fase G: tres volums independents (efectes, ambient, música) en graus de 0 a 5. Sense xifres: la font no té el zero, així que es veuen com a quadrats.
+  function renderSound() {
+    header('So', 'Volum de cada capa; el canvi és immediat i es recorda');
+    for (const [ch, name] of [['sfx', 'Efectes'], ['ambient', 'Ambient'], ['music', 'Música']]) {
+      const row = el('div', 'fv-vol'); row.dataset.channel = ch; row.appendChild(el('div', 'fv-vol-name', name));
+      const pips = el('div', 'fv-pips'); const cur = model.audio.get(ch);
+      const mute = el('button', `fv-pip fv-mute${cur === 0 ? ' fv-on' : ''}`, 'Mut'); mute.type = 'button'; mute.dataset.step = '0'; pips.appendChild(mute);
+      for (let k = 1; k <= 5; k++) { const b = el('button', `fv-pip${k <= cur ? ' fv-on' : ''}`); b.type = 'button'; b.dataset.step = String(k); b.setAttribute('aria-label', `${name}: grau ${k}`); pips.appendChild(b); }
+      pips.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; model.audio.set(ch, Number(b.dataset.step)); render(); });
+      row.appendChild(pips); content.appendChild(row);
+    }
+    content.appendChild(el('p', 'fv-p', 'La música només apareix en moments especials i sempre queda per sota dels ambients.'));
+  }
+
   function render() {
     content.textContent = '';
-    for (const [id] of TABS) buttons[id].classList.toggle('fv-active', id === tab);
-    ({ inventari: renderInventory, documents: renderDocuments, mapa: renderMap, guardar: renderSave, carregar: renderLoad })[tab]();
+    for (const [id] of tabList) buttons[id].classList.toggle('fv-active', id === tab);
+    ({ inventari: renderInventory, documents: renderDocuments, mapa: renderMap, guardar: renderSave, carregar: renderLoad, so: renderSound })[tab]();
   }
 
   const api = {

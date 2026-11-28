@@ -3,9 +3,15 @@
 // =====================================================================
 // L'AudioContext es crea la primera vegada que se'n demana un so (a partir de la tecla E: gest de l'usuari).
 // Sense AudioContext (Node, navegador antic) tot són no-ops: el joc continua igual.
-export function createCryptSounds() {
+// Fase G: si es passa un motor compartit (`engine`), el context i el canal d'efectes són els seus (un sol AudioContext per a tot el joc, amb
+// volum propi i pausa). Sense motor es comporta exactament com abans. Cap so no s'ha canviat.
+export function createCryptSounds(engine = null) {
   let ctx = null; let master = null; let failed = false;
   function ensure() {
+    if (engine) {
+      if (!engine.ready) { if (!engine.unlock()) return null; }
+      ctx = engine.ctx; master = engine.buses.sfx; return ctx;
+    }
     if (ctx || failed) return ctx;
     const AC = typeof window !== 'undefined' && (window.AudioContext || window.webkitAudioContext);
     if (!AC) { failed = true; return null; }
@@ -69,5 +75,6 @@ export function createCryptSounds() {
       try { if (c.state === 'suspended') c.resume(); SOUNDS[name](c.currentTime + 0.01); } catch (e) { /* sense so: no és crític */ }
     },
     available: () => !failed,
+    names: () => Object.keys(SOUNDS),     // Fase G: llista dels sons existents (per a les proves i el mapa de so → esdeveniment)
   };
 }

@@ -465,7 +465,7 @@ test('L4. Els textos descriptius del menú també són Pixel Monastery Script, a
   expect(/\.fv-pause \{[^}]*font-family: \$\{FONT\}/.test(resolveSizes(read('../src/ui/pauseMenu.js'))), 'família base del menú');
 });
 test('L5. Capçaleres amb majúscula inicial (header(...)); documents amb la llista a dalt i el text a tota l\'amplada (30 px només hi caben ~22 lletres en una columna estreta)', () => {
-  const src = read('../src/ui/pauseMenu.js'); const hs = [...src.matchAll(/header\('([^']+)'/g)].map((m) => m[1]); expect(hs.join(',') === 'Inventari,Documents,Mapa,Guardar,Carregar', hs.join(','));
+  const src = read('../src/ui/pauseMenu.js'); const hs = [...src.matchAll(/header\('([^']+)'/g)].map((m) => m[1]); expect(hs.join(',') === 'Inventari,Documents,Mapa,Guardar,Carregar,So', hs.join(','));   // Fase G: s'hi afegeix la pestanya «So» (opcional, només si el joc té àudio)
   expect(/flex-direction: column/.test(cssRule('.fv-docs')) && /flex-direction: row/.test(cssRule('.fv-doclist')) && /flex-wrap: wrap/.test(cssRule('.fv-doclist')), 'disposició dels documents');
   expect(/overflow: auto/.test(cssRule('.fv-content')), 'el contingut fa scroll en lloc de tallar-se');
 });
