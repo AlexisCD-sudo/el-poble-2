@@ -67,16 +67,16 @@ const mapData = buildMapData(LAYOUT);
 const cls = createZoneClassifier({ zones: mapData.zones, mausoleum: MAUSOLEUM, belfry: BELFRY });
 const at = (x, z, y = 0, l = 0) => cls.classify(x, z, y, l);
 { const plaza = mapData.byId.placa.rects[0]; const p = at((plaza.xMin + plaza.xMax) / 2, (plaza.zMin + plaza.zMax) / 2);
-  ok(p.zone === 'outdoor' && p.surface === 'cobble', `B1 plaça: ${JSON.stringify(p)}`); }
+  ok(p.zone === 'outdoor' && p.surface === 'gravel', `B1 plaça (so de grava, Fase G.4): ${JSON.stringify(p)}`); }
 for (const id of ['casa-oest', 'casa-est', 'casa-gran']) { const r = mapData.byId[id].inside[0]; const c = at((r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2); ok(c.zone === 'house' && c.surface === 'wood', `B2 ${id} → ${JSON.stringify(c)}`); }
-{ const r = mapData.byId.esglesia.inside[0]; const c = at((r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2); ok(c.zone === 'church' && c.surface === 'stone', `B3 església → ${JSON.stringify(c)}`); }
+{ const r = mapData.byId.esglesia.inside[0]; const c = at((r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2); ok(c.zone === 'church' && c.surface === 'gravelDark', `B3 església → ${JSON.stringify(c)}`); }
 { const c = at(-5.3, -10.8, 0); ok(c.zone === 'belfry' && c.surface === 'stone', 'B4 campanar (planta baixa) → pedra'); const u = at(-5.3, -10.8, 7); ok(u.zone === 'belfry' && u.surface === 'wood', 'B5 sala de les campanes → fusta'); }
-{ const I = MAUSOLEUM.interior; const c = at((I.xMin + I.xMax) / 2, (I.zMin + I.zMax) / 2); ok(c.zone === 'underground' && c.surface === 'crypt', 'B6 mausoleu → subterrani'); }
+{ const I = MAUSOLEUM.interior; const c = at((I.xMin + I.xMax) / 2, (I.zMin + I.zMax) / 2); ok(c.zone === 'underground' && c.surface === 'gravelDark', 'B6 mausoleu → subterrani'); }
 ok(at(0, -35, -3, -1).zone === 'underground' && at(0, 0, -2.5, 0).zone === 'underground', 'B7 cripta (nivell −1 o sota terra) → subterrani');
 { const r = mapData.byId.cementiri.rects[0]; const c = at(r.xMin + 0.3, r.zMin + 0.3); ok(c.zone === 'cemetery' && c.surface === 'dirt', `B8 cementiri → ${JSON.stringify(c)}`); }
-{ const c = at(0, 15); ok(c.zone === 'outdoor' && c.surface === 'cobble', `B9 camí d'entrada → empedrat (Fase G.3): ${JSON.stringify(c)}`); }
+{ const c = at(0, 15); ok(c.zone === 'outdoor' && c.surface === 'gravel', `B9 camí d'entrada → grava: ${JSON.stringify(c)}`); }
 ok(ZONE_IDS.every((z) => z in ROOM && z in AMB.AMBIENCE && z in AMB.EVENTS), 'B10 cada zona té reverberació, ambient i sons ocasionals');
-{ const seen = new Set(); for (let x = -17; x <= 30; x += 0.5) for (let z = -37; z <= 37; z += 0.5) { const c = at(x, z); if (!ZONE_IDS.includes(c.zone) || !['cobble', 'wood', 'dirt', 'gravel', 'stone', 'crypt'].includes(c.surface)) { ok(false, `B11 valor invàlid ${JSON.stringify(c)}`); } seen.add(c.zone); }
+{ const seen = new Set(); for (let x = -17; x <= 30; x += 0.5) for (let z = -37; z <= 37; z += 0.5) { const c = at(x, z); if (!ZONE_IDS.includes(c.zone) || !['cobble', 'wood', 'dirt', 'gravel', 'stone', 'crypt', 'gravelDark'].includes(c.surface)) { ok(false, `B11 valor invàlid ${JSON.stringify(c)}`); } seen.add(c.zone); }
   ok(['outdoor', 'house', 'church', 'cemetery', 'belfry', 'underground'].every((z) => seen.has(z)), `B11 totes les zones assolibles a l'escombratge del mapa: ${[...seen]}`); }
 
 // ===== C. Passos =====
@@ -217,7 +217,8 @@ const cs = read('src/audio/cryptSounds.js'); ok(/Fase G: si es passa un motor co
   const mainTxt = read('src/main.js'); ok(/createAudioSystem\(\{/.test(mainTxt) && !/OUTDOOR_WIND|gustCount/.test(mainTxt), 'J17 main.js no s\'ha tocat'); }
 
 // ===== K. Passos sobre l'empedrat: més suaus (Fase G.2) =====
-{ const crypto = await import('node:crypto'); const src = read('src/audio/sfxSounds.js'); const line = (n) => src.split('\n').find((l) => l.startsWith(`    ${n}(`)) || '';
+const cryptoMod = await import('node:crypto');
+{ const crypto = cryptoMod; const src = read('src/audio/sfxSounds.js'); const line = (n) => src.split('\n').find((l) => l.startsWith(`    ${n}(`)) || '';
   const md5 = (x) => crypto.createHash('md5').update(x + '\n').digest('hex').slice(0, 12);
   const FROZEN = { stepWood: 'a3715b7d2a60', stepDirt: '343ad0686b58', stepGravel: 'bee9732333ca', stepStone: '8ebcc143ff74', stepCrypt: '6429bbc21a08' };
   for (const [n, h] of Object.entries(FROZEN)) ok(md5(line(n)) === h, `K1 ${n} no ha canviat`);
@@ -239,21 +240,31 @@ const cs = read('src/audio/cryptSounds.js'); ok(/Fase G: si es passa un motor co
   ok(sf.has('stepCobble') && STEP_SURFACES.includes('cobble'), 'K9 la superfície empedrat segueix existint');
   ok(!/stepCobble|cobble/.test(read('src/main.js').replace(/audioZones/g, '')) , 'K10 main.js no s\'ha tocat'); }
 
-// ===== L. Tot l'empedrat sona igual (Fase G.3) =====
+// ===== L. Tot l'empedrat fa el so de la grava; església, cripta i mausoleu, la grava més fosca (Fase G.4) =====
 { const w = (id) => LAYOUT.WALLS.find((q) => q.id === id).visual.footprint; const P = LAYOUT.PLAZA.bounds;   // els mateixos rectangles que village.js buildDecor() cobreix d'empedrat
   const paved = { plaça: P, 'camí d\'entrada': { xMin: w('M-SO').xMax, xMax: w('M-SE').xMin, zMin: P.zMax, zMax: w('M-S2').zMin }, 'carreró est': { xMin: P.xMax, xMax: w('M-E3').xMin, zMin: w('M-N1').zMax, zMax: w('M-E1').zMin }, 'carreró oest': { xMin: w('M-W4').xMax, xMax: P.xMin, zMin: w('M-W3').zMax, zMax: w('M-W1').zMin } };
   const played = []; const spyEng = { ctx: { currentTime: 0 }, buses: { sfx: {} } }; const sfxSpy = createSfx(spyEng, { noise() {}, tone() {} }, () => 0.5); const origPlay = sfxSpy.play; sfxSpy.play = (n, o) => { played.push(n); return origPlay(n, o); };
   for (const [name, r] of Object.entries(paved)) { let n = 0; let bad = 0;
-    for (let x = r.xMin + 0.05; x < r.xMax; x += 0.2) for (let z = r.zMin + 0.05; z < r.zMax; z += 0.2) { const c = at(x, z, 0, 0); n++; if (c.surface !== 'cobble' || c.zone !== 'outdoor') bad++; else sfxSpy.step(c.surface, 1); }
-    ok(n > 100 && bad === 0, `L1 ${name}: ${n} punts d'empedrat, ${bad} amb una superfície diferent de «cobble»`); }
-  ok(played.length > 1000 && played.every((n) => n === 'stepCobble'), `L2 tots els punts empedrats fan servir el mateix so stepCobble (${new Set(played).size} so diferent)`);
-  // No hi ha cap punt exterior de pedra amb una altra superfície a les fronteres: el passadís i la plaça enllacen sense canvi
-  const edge = []; for (let x = -1.9; x <= 1.9; x += 0.1) for (const z of [8.5, 9, 9.5]) edge.push(at(x, z, 0, 0).surface); ok(edge.every((s) => s === 'cobble'), 'L3 la unió camí d\'entrada ↔ plaça no canvia de so');
-  const start = at(0, 27, 0, 0); ok(start.surface === 'cobble', `L4 el punt d'inici del joc (0, 27) és empedrat: ${start.surface}`);
-  // Les altres superfícies no s'han mogut: interiors, cementiri, cripta, campanar
-  for (const id of ['casa-oest', 'casa-est', 'casa-gran']) { const r = mapData.byId[id].inside[0]; ok(at((r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2).surface === 'wood', `L5 ${id} segueix sent fusta`); }
-  { const r = mapData.byId.esglesia.inside[0]; ok(at((r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2).surface === 'stone', 'L6 interior de l\'església segueix sent pedra'); }
-  { const r = mapData.byId.cementiri.rects[0]; ok(at(r.xMin + 0.3, r.zMin + 0.3).surface === 'dirt', 'L7 cementiri segueix sent terra'); }
-  ok(at(0, -35, -3, -1).surface === 'crypt' && at(-5.3, -10.8, 7).surface === 'wood' && at(-5.3, -10.8, 0).surface === 'stone', 'L8 cripta, campanar (fusta i pedra) igual');
-  ok(at(30, 20).surface === 'dirt', 'L9 terra natural fora de l\'empedrat segueix sent terra'); }
+    for (let x = r.xMin + 0.05; x < r.xMax; x += 0.2) for (let z = r.zMin + 0.05; z < r.zMax; z += 0.2) { const c = at(x, z, 0, 0); n++; if (c.surface !== 'gravel' || c.zone !== 'outdoor') bad++; else sfxSpy.step(c.surface, 1); }
+    ok(n > 100 && bad === 0, `L1 ${name}: ${n} punts d'empedrat, ${bad} amb una superfície diferent de «gravel»`); }
+  ok(played.length > 1000 && played.every((n) => n === 'stepGravel'), `L2 tots els punts empedrats fan servir el mateix so stepGravel (${new Set(played).size} so diferent)`);
+  const edge = []; for (let x = -1.9; x <= 1.9; x += 0.1) for (const z of [8.5, 9, 9.5]) edge.push(at(x, z, 0, 0).surface); ok(edge.every((s) => s === 'gravel'), 'L3 la unió camí d\'entrada ↔ plaça no canvia de so');
+  ok(at(0, 27, 0, 0).surface === 'gravel', 'L4 el punt d\'inici del joc (0, 27) fa el so de grava');
+  // Interiors fosos: església, cripta (tots els nivells) i mausoleu
+  { const r = mapData.byId.esglesia.inside[0]; const c = at((r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2); ok(c.zone === 'church' && c.surface === 'gravelDark', 'L5 interior de l\'església → grava fosca'); }
+  ok(at(0, -35, -3, -1).surface === 'gravelDark' && at(0, 0, -2.5, 0).surface === 'gravelDark', 'L6 cripta → grava fosca');
+  { const I = MAUSOLEUM.interior; ok(at((I.xMin + I.xMax) / 2, (I.zMin + I.zMax) / 2).surface === 'gravelDark', 'L7 mausoleu → grava fosca'); }
+  // La resta no s'ha mogut
+  for (const id of ['casa-oest', 'casa-est', 'casa-gran']) { const r = mapData.byId[id].inside[0]; ok(at((r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2).surface === 'wood', `L8 ${id} segueix sent fusta`); }
+  { const r = mapData.byId.cementiri.rects[0]; ok(at(r.xMin + 0.3, r.zMin + 0.3).surface === 'dirt', 'L9 cementiri segueix sent terra'); }
+  ok(at(-5.3, -10.8, 7).surface === 'wood' && at(-5.3, -10.8, 0).surface === 'stone', 'L10 campanar (fusta a dalt, pedra a la base) igual');
+  ok(at(30, 20).surface === 'dirt', 'L11 terra natural fora de l\'empedrat segueix sent terra');
+  // El so «fosc» és realment més fosc que la grava i no més fort; i la grava original no s'ha tocat
+  const rec = (name) => { const cs = []; const sp = { noise: (...a) => cs.push({ f: a[4], f1: a[5], peak: a[6] }), tone: () => {} }; createSfx(spyEng, sp, () => 0.5).step(name, 1); return cs; };
+  const g = rec('gravel'); const gd = rec('gravelDark'); const mean = (a, k) => a.reduce((x, c) => x + c[k], 0) / a.length;
+  ok(mean(gd, 'f') < mean(g, 'f') * 0.65, `L12 grava fosca: freqüència mitjana ${mean(gd, 'f').toFixed(0)} Hz < 65% de la grava (${mean(g, 'f').toFixed(0)} Hz)`);
+  ok(gd.reduce((x, c) => x + c.peak, 0) <= g.reduce((x, c) => x + c.peak, 0) * 1.05, 'L13 la grava fosca no és més forta que la grava');
+  ok(sfxSpy.has('stepGravelDark') && STEP_SURFACES.includes('gravelDark'), 'L14 la superfície nova existeix');
+  const src2 = read('src/audio/sfxSounds.js').split('\n').find((l) => l.startsWith('    stepGravel(')); ok(crypto2().createHash('md5').update(src2 + '\n').digest('hex').slice(0, 12) === 'bee9732333ca', 'L15 stepGravel (plaça) idèntic a abans');
+  function crypto2() { return cryptoMod; } }
 console.log(`Fase G: ${pass} correctes, ${fail} fallides`); process.exit(fail ? 1 : 0);

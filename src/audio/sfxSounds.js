@@ -5,7 +5,7 @@
 // Aquí hi ha el que faltava: tancar la porta de l'església, portes de les cases, calaix, arca, recollir una clau, inserir una clau,
 // reixa del cementiri i els passos (pedra, fusta, terra, grava, subterrani). Cada reproducció varia el to i el volum una mica.
 export const SFX_NAMES = ['churchDoorShut', 'houseDoorOpen', 'houseDoorClose', 'houseDoorShut', 'drawerOpen', 'chestOpen', 'pickup', 'keyInsert', 'gateOpen'];
-export const STEP_SURFACES = ['cobble', 'wood', 'dirt', 'gravel', 'stone', 'crypt'];
+export const STEP_SURFACES = ['cobble', 'wood', 'dirt', 'gravel', 'stone', 'crypt', 'gravelDark'];
 
 export function createSfx(engine, synth, rnd = Math.random) {
   const vary = (a) => 1 + (rnd() * 2 - 1) * a;
@@ -28,6 +28,9 @@ export function createSfx(engine, synth, rnd = Math.random) {
     stepWood(d, t, v, r) { synth.noise(d, 0.14, t, 'bandpass', 420 * r, 260, 0.3 * v, 0.003, 1.4, 0.08); synth.tone(d, 105 * r, t, 0.2, 0.28 * v, 'triangle', 70, 0.08); if (rnd() < 0.12) synth.tone(d, 300 * r, t + 0.05, 0.3, 0.025 * v, 'sawtooth', 200 * r, 0.1); },
     stepDirt(d, t, v, r) { synth.noise(d, 0.16, t, 'lowpass', 700 * r, 300, 0.26 * v, 0.02, 0.7, 0.02); synth.tone(d, 80 * r, t, 0.12, 0.1 * v, 'sine', 55, 0.02); },
     stepGravel(d, t, v, r) { for (let k = 0; k < 4; k++) synth.noise(d, 0.06, t + k * 0.035 * rnd() + k * 0.02, 'bandpass', (2600 + rnd() * 1800) * r, 2200, 0.1 * v, 0.003, 1.6, 0.03); synth.noise(d, 0.12, t, 'lowpass', 500, 250, 0.12 * v, 0.01, 0.7, 0.03); },
+    // Fase G.4: la mateixa grava (4 gra de soroll + cos greu) però més FOSCA: grans a 1100–1900 Hz en lloc de 2600–4400, cos més greu, una mica menys de nivell i
+    // més cua de sala. És el so de l'interior de l'església, la cripta i el mausoleu. `stepGravel` (plaça, camí d'entrada i carrerons) no s'ha tocat.
+    stepGravelDark(d, t, v, r) { for (let k = 0; k < 4; k++) synth.noise(d, 0.07, t + k * 0.035 * rnd() + k * 0.02, 'bandpass', (1100 + rnd() * 800) * r, 900, 0.085 * v, 0.004, 1.2, 0.22); synth.noise(d, 0.13, t, 'lowpass', 360, 190, 0.12 * v, 0.012, 0.7, 0.25); },
     stepStone(d, t, v, r) { synth.noise(d, 0.1, t, 'bandpass', 1300 * r, 700, 0.3 * v, 0.002, 1, 0.35); synth.tone(d, 140 * r, t, 0.16, 0.22 * v, 'sine', 90, 0.35); },
     stepCrypt(d, t, v, r) { synth.noise(d, 0.12, t, 'bandpass', 900 * r, 500, 0.24 * v, 0.003, 1, 0.55); synth.tone(d, 95 * r, t, 0.2, 0.22 * v, 'sine', 62, 0.55); },
   };
