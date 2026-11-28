@@ -32,7 +32,9 @@ export function createZoneClassifier({ zones, mausoleum, belfry, undergroundBelo
         if (!inR(x, z, b.r)) continue;
         if (b.kind === 'cemetery') return { zone: 'cemetery', surface: 'dirt' };
         if (b.kind === 'plaza') return { zone: 'outdoor', surface: 'cobble' };
-        if (b.kind === 'road') return { zone: 'outdoor', surface: 'gravel' };
+        // Fase G.3: els «carrers» del mapa (camí d'entrada i carrerons est/oest) són exactament els rectangles que village.js cobreix d'empedrat
+        // (buildDecor: plaça, street, eastAlley, westAlley), el mateix material que la plaça. Abans sonaven com a grava: per això el so canviava.
+        if (b.kind === 'road') return { zone: 'outdoor', surface: 'cobble' };
         if (b.kind === 'forest') return { zone: 'outdoor', surface: 'dirt' };
       }
       return { zone: 'outdoor', surface: 'dirt' };
