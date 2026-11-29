@@ -74,7 +74,9 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { LAYOUT_META, PLAZA, BUILDINGS, WALLS, PROPS, DOORS, LIGHTS, FURNITURE, SECRET_DOOR, KEYS, CANDLES, COBWEBS, INTERIOR_LIGHTS, FLOORS, STAIRS, GATE, FOREST, CEM_AREA, CEM_WALLS, CEM_GATE, CEM_REAR_GATE, CEM_PATHS, CEM_PROPS, CRYPT, CRYPT_WALLS, CRYPT_PROPS } from './layout.js';
 import { SYMBOL_CELLS, SYMBOL_ATLAS_SIZE, paintSymbols } from './cryptSymbols.js';
 import { WORLD_TEXT } from './worldText.js';   // Fase D.6: textos del món en Pixel Monastery Script (mapes de bits generats)
-import { MAUSOLEUM, SLAB_PUZZLE, SLAB_MURAL } from './mausoleumData.js';
+import { MAUSOLEUM, SLAB_PUZZLE, SLAB_MURAL, BELL_RELIEF } from './mausoleumData.js';
+import { CRYPT_BRAZIERS, BRAZIER, BELFRY_SCONCE } from './lightPoints.js';
+import { CHEST_LID } from './chestLid.js';   // Fase H
 import { BELFRY, holeSector, deg, stairTotalDeg } from './belfryData.js';   // Fase F: campanar buit, escala de cargol i sala de les campanes   // Fase E: interior del mausoleu, tauler de lloses i cambra
 import { SYMBOL_BITMAPS } from './cryptSymbols.js';
 
@@ -2523,6 +2525,31 @@ function candle(b, x, y, z, flames, h = 0.16) {
   flames.push([x, y + h + 0.05, z]);
 }
 
+// Fase H: braser de ferro (trespeus + cubeta) amb brases i una flama més gran. `flames` rep el punt perquè es dibuixi l'halo.
+function brazier(b, x, y, z, flames) {
+  const R = BRAZIER; const H = R.height;
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.4; const lx = x + Math.cos(a) * R.bowlR * 0.7; const lz = z + Math.sin(a) * R.bowlR * 0.7;
+    b.add('plainD', new THREE.CylinderGeometry(0.018, 0.022, H, 5), lx, y + H / 2, lz, { tint: IRON_D });
+  }
+  b.add('plainD', new THREE.CylinderGeometry(R.bowlR, R.bowlR * 0.55, 0.17, 8), x, y + H + 0.04, z, { tint: IRON_D });
+  b.add('plainD', new THREE.CylinderGeometry(R.bowlR * 0.86, R.bowlR * 0.86, 0.02, 8), x, y + H + 0.13, z, { tint: 0x3a1a10 });          // brases
+  b.add('flame', new THREE.ConeGeometry(0.06, 0.2, 5), x, y + H + 0.23, z);
+  b.add('flame', new THREE.ConeGeometry(0.035, 0.13, 5), x + 0.05, y + H + 0.19, z - 0.03);
+  flames.push([x, y + H + 0.3, z]);
+}
+
+// Fase H: cadell de paret (placa + braç + copa de ferro) amb una torxa, a la cara de la nau de la paret oest. Mira cap a l'est (+X).
+function belfrySconce(b, flames) {
+  const S = BELFRY_SCONCE; const x0 = S.wallX + 0.015;
+  b.box('plainD', { xMin: S.wallX + 0.005, xMax: x0 + 0.02, yMin: S.y - 0.3, yMax: S.y + 0.05, zMin: S.z - 0.045, zMax: S.z + 0.045 }, IRON_D);   // placa
+  b.box('plainD', { xMin: x0, xMax: S.wallX + S.projection, yMin: S.y - 0.3, yMax: S.y - 0.27, zMin: S.z - 0.02, zMax: S.z + 0.02 }, IRON_D);       // braç
+  b.add('plainD', new THREE.CylinderGeometry(0.075, 0.045, 0.12, 7), S.wallX + S.projection - 0.04, S.y - 0.21, S.z, { tint: IRON_D });             // copa
+  b.add('plain', new THREE.CylinderGeometry(0.03, 0.032, 0.34, 6), S.wallX + S.projection - 0.04, S.y - 0.02, S.z, { tint: 0x4a3a28 });             // torxa
+  b.add('flame', new THREE.ConeGeometry(0.045, 0.16, 5), S.wallX + S.projection - 0.04, S.y + 0.23, S.z);
+  flames.push([S.wallX + S.projection - 0.04, S.y + 0.26, S.z]);
+}
+
 // Silueta d'una campana (gravat) i d'una lluna creixent: formes 2D extrudides molt poc.
 function bellShape(k = 1) {
   const s = new THREE.Shape();
@@ -2630,6 +2657,7 @@ function furnitureBody(b, item) {
       b.box('wood', { xMin: xMin + 0.05, xMax: xMax - 0.05, yMin: 0.06, yMax: hy, zMin, zMax: zMin + 0.05 }, WOOD_D);
       b.box('wood', { xMin: xMin + 0.05, xMax: xMax - 0.05, yMin: 0.06, yMax: hy, zMin: zMax - 0.05, zMax }, WOOD_D);
       b.box('wood', { xMin: xMin + 0.05, xMax: xMax - 0.05, yMin: 0.06, yMax: 0.36, zMin: zMin + 0.05, zMax: zMax - 0.05 }, CLOTH); // manta (damunt hi jeu la clau)
+      b.box('wood', { xMin: xMax - CHEST_LID.setback, xMax: xMax - 0.05, yMin: hy - 0.05, yMax: hy, zMin: zMin + 0.05, zMax: zMax - 0.05 }, WOOD_D);   // Fase H: llistó fix del darrere (la tapa, més curta, no el travessa en girar)
       for (const z of [zMin + 0.2, zMax - 0.26]) b.box('plainD', { xMin: xMin - 0.012, xMax: xMax + 0.012, yMin: 0.06, yMax: hy + 0.012, zMin: z, zMax: z + 0.06 }, IRON_D);
       break;
     }
@@ -2951,12 +2979,13 @@ function buildFurniture(mats, parent, opts, puzzle) {
   const lidPivot = markDynamic(makeGroup('B-CHS-lid', 'B-CHS'));
   {
     const f = chs.visual.footprint;
-    lidPivot.position.set(f.xMax, 0.4, (f.zMin + f.zMax) / 2); // frontissa a la paret (est), a la vora del cos
+    // Fase H: la frontissa és `setback` davant de la paret est (abans, a la mateixa paret: en obrir-se la tapa quedava DINS del mur i desapareixia; vegeu chestLid.js).
+    lidPivot.position.set(f.xMax - CHEST_LID.setback, CHEST_LID.rimY, (f.zMin + f.zMax) / 2);
     const b = new Builder(lidPivot, mats, 6200);
-    const w = f.xMax - f.xMin; const d = f.zMax - f.zMin;
+    const w = f.xMax - f.xMin - CHEST_LID.setback; const d = f.zMax - f.zMin;
     b.box('wood', { xMin: -w, xMax: 0, yMin: 0, yMax: 0.07, zMin: -d / 2, zMax: d / 2 }, shade(WOOD_D, 0.95));
     b.box('wood', { xMin: -w, xMax: 0, yMin: 0.07, yMax: 0.11, zMin: -d / 2 + 0.05, zMax: d / 2 - 0.05 }, WOOD_D); // bombat
-    for (const z of [-d / 2 + 0.2, d / 2 - 0.26]) b.box('plainD', { xMin: -w - 0.012, xMax: 0.012, yMin: 0.0, yMax: 0.115, zMin: z, zMax: z + 0.06 }, IRON_D);
+    for (const z of [-d / 2 + 0.2, d / 2 - 0.26]) b.box('plainD', { xMin: -w - 0.012, xMax: 0, yMin: 0.0, yMax: 0.115, zMin: z, zMax: z + 0.06 }, IRON_D);
     b.box('plainD', { xMin: -w - 0.03, xMax: -w + 0.02, yMin: 0.02, yMax: 0.09, zMin: -0.04, zMax: 0.04 }, IRON_D); // pany
     b.finish();
     group.add(lidPivot);
@@ -2981,7 +3010,8 @@ function buildFurniture(mats, parent, opts, puzzle) {
     keyMeshes[k.id] = mesh; keyGlints[k.id] = glint;
   }
 
-  const churchFlames = flames.length; // les flames de l'altar de l'església (anteriors a les cases) no canvien
+  { const sb = new Builder(group, mats, 6990); belfrySconce(sb, flames); sb.finish(); }   // Fase H: torxa vora la porta del campanar
+  const churchFlames = flames.length; // les flames de l'església (altar + torxa del campanar), anteriors a les cases, no canvien
   buildHouseDecor(mats, group, flames);
   const sprites = [];
   for (const [i, [x, y, z]] of flames.entries()) {
@@ -2998,7 +3028,7 @@ function buildFurniture(mats, parent, opts, puzzle) {
     // 0 → 1: el calaix llisca / la tapa s'alça (95° màxim: no entra a la paret)
     setContainer(id, p) {
       if (id === 'A-DRS') drawer.position.z = DRAWER_TRAVEL * p;
-      else if (id === 'B-CHS') lidPivot.rotation.z = -p * (95 * Math.PI) / 180;
+      else if (id === 'B-CHS') lidPivot.rotation.z = -p * (CHEST_LID.openDeg * Math.PI) / 180;   // Fase H: 90° (abans 95°, i la frontissa era dins la paret)
     },
     // La clau és visible (i brilla una mica) quan el contenidor s'ha obert i encara no s'ha recollit.
     setKeyVisible(id, v) { if (keyMeshes[id]) { keyMeshes[id].visible = v; keyGlints[id].visible = v; } },
@@ -4041,8 +4071,8 @@ function cemMausoleum(b, item) {
   b.box('stone', { xMin: I.xMin, xMax: I.xMin + L, yMin: 0.03, yMax: M.height - L, zMin: I.zMin, zMax: I.zMax }, dk(MAU_DARK.wall));          // paret oest
   b.box('stone', { xMin: I.xMax - L, xMax: I.xMax, yMin: 0.03, yMax: M.height - L, zMin: I.zMin, zMax: I.zMax }, dk(MAU_DARK.wall));          // paret est
   b.box('stone', { xMin: I.xMin + L, xMax: I.xMax - L, yMin: 0.03, yMax: M.height - L, zMin: I.zMin, zMax: I.zMin + L }, dk(MAU_DARK.wall)); // paret nord
-  for (const [a0, a1] of [[I.xMin + L, D.x0], [D.x1, I.xMax - L]]) b.box('stone', { xMin: a0, xMax: a1, yMin: 0.03, yMax: M.height - L, zMin: D.zMin, zMax: D.zMin + L }, dk(MAU_DARK.wall)); // façana per dins
-  b.box('stone', { xMin: D.x0, xMax: D.x1, yMin: D.top, yMax: M.height - L, zMin: D.zMin, zMax: D.zMin + L }, dk(MAU_DARK.wall));            // llinda per dins
+  for (const [a0, a1] of [[I.xMin + L, D.x0], [D.x1, I.xMax - L]]) b.box('stone', { xMin: a0, xMax: a1, yMin: 0.03, yMax: M.height - L, zMin: D.zMin - L, zMax: D.zMin }, dk(MAU_DARK.wall)); // façana per dins (Fase H: dins de la sala, no coplanar amb la cara interior de la paret)
+  b.box('stone', { xMin: D.x0, xMax: D.x1, yMin: D.top, yMax: M.height - L, zMin: D.zMin - L, zMax: D.zMin }, dk(MAU_DARK.wall));            // llinda per dins (Fase H: idem)
   // envà (sala | cambra) amb la porta secreta a l'extrem est; les dues cares fosques
   b.box('stone', { xMin: I.xMin + L, xMax: M.secret.x0, yMin: 0.03, yMax: M.height - L, zMin: M.partition.zMin, zMax: M.partition.zMax }, dk(MAU_DARK.wallHi));
   b.box('stone', { xMin: M.secret.x0, xMax: M.secret.x1 - L, yMin: M.secret.top, yMax: M.height - L, zMin: M.partition.zMin, zMax: M.partition.zMax }, dk(MAU_DARK.wallHi)); // llinda de l'envà
@@ -4051,6 +4081,17 @@ function cemMausoleum(b, item) {
   b.box('stone', { xMin: P.x - h - 0.06, xMax: P.x + h + 0.06, yMin: 0.03, yMax: 0.18, zMin: P.z - h - 0.06, zMax: P.z + h + 0.06 }, dk(0x666c78));
   b.box('stone', { xMin: P.x - h, xMax: P.x + h, yMin: 0.18, yMax: P.height - 0.08, zMin: P.z - h, zMax: P.z + h }, dk(0x707682));
   b.box('stone', { xMin: P.x - h - 0.05, xMax: P.x + h + 0.05, yMin: P.height - 0.08, yMax: P.height, zMin: P.z - h - 0.05, zMax: P.z + h + 0.05 }, dk(0x7b818d));
+  // Fase H — relleu envellit de les tres campanes a la paret nord, darrere del pedestal (mateixes proporcions que les del campanar).
+  const BR = BELL_RELIEF; const wallZ = I.zMin + L;
+  const widths = BR.bells.map((e) => e.w * BR.scale); const total = widths.reduce((a, v) => a + v, 0) + BR.gap * (BR.bells.length - 1);
+  let bx = BR.x - total / 2;
+  BR.bells.forEach((e, i) => {
+    const w = widths[i]; const hh = e.h * BR.scale;
+    cemEngrave(b, 'bell', { x: bx + w / 2, z: wallZ, facing: 'south', w, h: hh, y: BR.y - hh / 2, d: 0, tint: BR.tint });
+    bx += w + BR.gap;
+  });
+  // llinda de pedra fosca sobre el relleu perquè sembli tallat al mur (poca profunditat, sense coplanaritat amb el folre)
+  b.box('stone', { xMin: BR.x - total / 2 - 0.12, xMax: BR.x + total / 2 + 0.12, yMin: BR.y + 0.5, yMax: BR.y + 0.56, zMin: wallZ, zMax: wallZ + 0.035 }, dk(0x4a4f5a));
 }
 
 // ---------------------------------------------------------------------
@@ -4676,8 +4717,8 @@ function buildMausoleumMechanism(mats, parent) {
   groove(topY, zc + half, zc + half + 0.1);                          // entrada: a l'esquerra (sud) de la casella (0,0)
   groove(botY, zc - half - 0.1, zc - half);                          // sortida: a la dreta (nord) de la casella (2,2)
   for (const [y, zA, zB] of [[topY, zc + half + 0.1, zc + half + 0.38], [botY, zc - half - 0.38, zc - half - 0.1]]) {    // el solc continua per la paret
-    sb.box('stone', { xMin: xw, xMax: xw + 0.012, yMin: y - chan / 2 - 0.03, yMax: y + chan / 2 + 0.03, zMin: zA, zMax: zB }, 0x9a8456);
-    sb.box('stone', { xMin: xw, xMax: xw + 0.02, yMin: y - chan / 2, yMax: y + chan / 2, zMin: zA, zMax: zB }, 0x0b0c0f);
+    sb.box('stone', { xMin: xw + 0.02, xMax: xw + 0.032, yMin: y - chan / 2 - 0.03, yMax: y + chan / 2 + 0.03, zMin: zA, zMax: zB }, 0x9a8456);   // Fase H: sobre el folre (x = 12,92), no a dins ni coplanar
+    sb.box('stone', { xMin: xw + 0.02, xMax: xw + 0.04, yMin: y - chan / 2, yMax: y + chan / 2, zMin: zA, zMax: zB }, 0x0b0c0f);
   }
   sb.finish();
 
@@ -5053,9 +5094,16 @@ function buildCrypt(mats, scene) {
     bd.add('plainD', new THREE.PlaneGeometry(0.03, len * 0.5), x + (ry === 0 || ry === Math.PI ? 0.06 : 0), FY + y - len * 0.45, z + (ry === 0 || ry === Math.PI ? 0 : 0.06), { rotY: ry, tint: 0x07080b });
   }
   for (const [x, y, z, ry] of [[2.55, -0.45, -35.55, -Math.PI / 4], [-5.95, -0.8, -30.45, Math.PI / 4 + Math.PI / 2], [-10.35, -0.7, -35.55, Math.PI / 4]]) bd.add('web', new THREE.PlaneGeometry(0.9, 0.9), x, y, z, { rotY: ry });
-  bd.finish();
   const sprites = [];
-  for (const [x, y, z] of flames) { const sp = new THREE.Sprite(mats.glowSoft); sp.scale.set(0.34, 0.34, 1); sp.position.set(x, y, z); interior.add(sp); sprites.push(sp); }
+  const nCandleFlames = flames.length;
+  for (const br of CRYPT_BRAZIERS) brazier(bd, br.x, FY, br.z, flames);                 // Fase H: braseres visibles (sense llum real)
+  bd.finish();
+  for (const [i, [x, y, z]] of flames.entries()) {
+    const big = i >= nCandleFlames;
+    const sp = new THREE.Sprite(big ? mats.glow : mats.glowSoft);
+    if (big) sp.scale.set(BRAZIER.glow, BRAZIER.glow, 1); else sp.scale.set(0.34, 0.34, 1);
+    sp.position.set(x, y, z); interior.add(sp); sprites.push(sp);
+  }
 
   // Reixa baixa decorativa, OBERTA: dos batents arrimats als muntants de l'arc (z −34,6→−34,3 i −33,3→−33). Cap col·lisió; el pas queda lliure.
   const gb = new Builder(interior, mats, 9850);

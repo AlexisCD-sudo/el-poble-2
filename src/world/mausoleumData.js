@@ -98,3 +98,11 @@ export const SLAB_MURAL = {
   symbols: { 0: 'cross', 2: 'bell', 4: 'moon' },
   erased: 0.5,                                                        // part dels camins gravats que ja s'ha esborrat (0..1)
 };
+
+// Fase H — RELLEU DE LES TRES CAMPANES a la paret nord de la cambra (darrere del pedestal de la clau). Mateixes proporcions relatives que les
+// campanes del campanar (petita 0,45 / gran 0,95 / mitjana 0,70 d'alçada) i el mateix ordre que la façana. No afegeix cap informació nova.
+export const BELL_RELIEF = {
+  x: MAUSOLEUM.pedestal.x, y: 1.45, scale: 2.2, gap: 0.62,
+  bells: [{ id: 'small', w: 0.15, h: 0.17 }, { id: 'large', w: 0.33, h: 0.37 }, { id: 'medium', w: 0.23, h: 0.26 }],
+  tint: 0x8a8f9a,                                                      // gravat envellit i apagat
+};
