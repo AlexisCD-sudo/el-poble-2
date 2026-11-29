@@ -82,7 +82,7 @@ import { BELFRY, holeSector, deg, stairTotalDeg } from './belfryData.js';   // F
 import { SYMBOL_BITMAPS } from './cryptSymbols.js';
 
 const EPS = 1e-9;
-const TILE = { stone: 4, roof: 4, wood: 2, earth: 2, bedding: 2 }; // metres per rajola de textura (≈16 px/m)
+const TILE = { stone: 4, roof: 4, wood: 2, earth: 2, bedding: 2, stoneWorn: 2 }; // metres per rajola de textura (≈16 px/m)
 
 function fail(msg) {
   throw new Error(`[village.js] ${msg}`);
@@ -158,6 +158,38 @@ function paintStone(px, w, h) {
   }
   for (let i = 0; i < 80; i++) px(rnd() * w, rnd() * h, 0x5b5648);
   for (let i = 0; i < 40; i++) px(rnd() * w, rnd() * h, 0xcdbf9e);
+}
+
+// Fase J: pedra gastada de l'escala del campanar (64×64 px per rajola de 2 m = 32 px/m). Mateixa paleta apagada que la pedra del poble,
+// però amb filades de carreus i junts de morter fosc, escrostonades i alguna taca d'humitat. Sense brillantor (només Lambert).
+function paintStoneWorn(px, w, h) {
+  const rnd = mulberry32(37);
+  const tones = [0x8a8372, 0x9a9380, 0x7f786a, 0x8f8776, 0x756f62, 0x9c9482];
+  const MORTAR = 0x4a463e; const rowH = 16;
+  for (let r = 0; r < h / rowH; r++) {
+    let x = Math.floor(rnd() * 12) - 12;
+    while (x < w) {
+      const bw = 18 + Math.floor(rnd() * 16); const base = tones[Math.floor(rnd() * tones.length)];
+      for (let yy = 0; yy < rowH; yy++) for (let xx = 0; xx < bw; xx++) {
+        const X = (((x + xx) % w) + w) % w; const Y = r * rowH + yy;
+        let c = base;
+        if (yy === 0 || xx === 0) c = MORTAR;                         // junts
+        else if (yy === 1) c = shade(base, 1.12);                     // vora superior de la pedra, una mica més clara
+        else if (yy === rowH - 1) c = shade(base, 0.8);
+        px(X, Y, c);
+      }
+      for (let i = 0; i < 4; i++) {                                   // grans de la pedra
+        const cx = x + 2 + Math.floor(rnd() * (bw - 4)); const cy = r * rowH + 2 + Math.floor(rnd() * (rowH - 4));
+        px(((cx % w) + w) % w, cy, rnd() < 0.5 ? shade(base, 0.82) : shade(base, 1.14));
+      }
+      x += bw;
+    }
+  }
+  for (let i = 0; i < 26; i++) px(rnd() * w, rnd() * h, 0x3c3932);   // escrostonades
+  for (let i = 0; i < 5; i++) {                                       // taques d'humitat / molsa apagada
+    const cx = Math.floor(rnd() * w); const cy = Math.floor(rnd() * h);
+    for (let k = 0; k < 6; k++) px(cx + Math.floor(rnd() * 4), cy + Math.floor(rnd() * 3), 0x5d6650);
+  }
 }
 
 function paintRoof(px, w, h) {
@@ -650,9 +682,10 @@ export function paintEngrave(px) {
 
 
 function createTextures(enabled) {
-  const t = { stone: null, roof: null, wood: null, cobble: null, ivy: null, moss: null, grass: null, patch: null, glow: null, bark: null, leaf: null, moonPatch: null, door: null, pine: null, rugA: null, rugB: null, rugC: null, bedding: null, web: null, dirt: null, sign: null, engrave: null, symbol: null };
+  const t = { stone: null, roof: null, wood: null, cobble: null, ivy: null, moss: null, grass: null, patch: null, glow: null, bark: null, leaf: null, moonPatch: null, door: null, pine: null, rugA: null, rugB: null, rugC: null, bedding: null, web: null, dirt: null, sign: null, engrave: null, symbol: null, stoneWorn: null };
   if (!enabled) return t;
   t.stone = makeTexture(64, 64, paintStone);
+  t.stoneWorn = makeTexture(64, 64, paintStoneWorn);
   t.roof = makeTexture(64, 64, paintRoof);
   t.wood = makeTexture(32, 32, paintWood);
   t.cobble = makeTexture(128, 128, paintCobble); // 8 m per rajola (16 px/m)
@@ -696,6 +729,7 @@ function createMaterials(tex) {
   const alpha = (map) => lam({ map, alphaTest: 0.5, side: THREE.DoubleSide, flatShading: false });
   return {
     stone: lam({ map: tex.stone }),
+    stoneWorn: lam({ map: tex.stoneWorn }),   // Fase J: escala del campanar
     stoneD: lam({ map: tex.stone, side: THREE.DoubleSide }), // peces de revolució (pica de la font)
     roof: lam({ map: tex.roof }),
     wood: lam({ map: tex.wood }),
@@ -1885,25 +1919,45 @@ function buildBelfryInterior(mats, parent) {
       const arc = (S.rOut * Math.PI * 2) / SEG;
       // cara visible des de l'interior (cap al centre)
       pos.push(...q[0], ...q[1], ...q[2], ...q[3]);
-      uv.push(0, 0, arc / TILE.stone, 0, arc / TILE.stone, top / TILE.stone, 0, top / TILE.stone);
+      uv.push(0, 0, arc / TILE.stoneWorn, 0, arc / TILE.stoneWorn, top / TILE.stoneWorn, 0, top / TILE.stoneWorn);
       idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    b.add('stone', g, 0, 0, 0, { tint: jit(inner, 0.03, r) });
+    b.add('stoneWorn', g, 0, 0, 0, { tint: jit(0x7a8090, 0.03, r) });        // Fase J: pedra gastada, una mica més clara que abans (0x5c6678)
+  }
+  // Fase J: junts de morter fosc a la paret circular (filades cada ~0,35 m amb junts verticals alternats); 4 mm per davant de la paret
+  {
+    const pos = []; const idx = []; let n = 0; const SEGJ = 64; const rr = S.rOut - 0.004;
+    const quad = (a0, a1, y0, y1) => {
+      const p = (a, y) => [S.cx + rr * Math.cos(deg(a)), y, S.cz + rr * Math.sin(deg(a))];
+      pos.push(...p(a0, y0), ...p(a1, y0), ...p(a1, y1), ...p(a0, y1)); idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
+    };
+    const arcDeg = (len) => (len / (S.rOut * Math.PI * 2)) * 360;
+    for (let c = 0; c * 0.35 + 0.35 < top; c++) {
+      const y0 = c * 0.35 + 0.35;
+      for (let i = 0; i < SEGJ; i++) { const a0 = (i / SEGJ) * 360; const a1 = ((i + 1) / SEGJ) * 360; const mm = (a0 + a1) / 2 > 180 ? (a0 + a1) / 2 - 360 : (a0 + a1) / 2; if (Math.abs(mm) < 35) continue; quad(a0, a1, y0 - 0.012, y0 + 0.012); }
+      const step = arcDeg(0.62); const off = (c % 2) * step / 2;
+      for (let a = off; a < 360; a += step) { const mm = a > 180 ? a - 360 : a; if (Math.abs(mm) < 38 || Math.abs(mm) > 360) continue; quad(a, a + arcDeg(0.025), y0 - 0.35, y0); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2)); g.setIndex(idx); g.computeVertexNormals();
+    b.add('plain', g, 0, 0, 0, { tint: 0x2a2d35 });
   }
   // pilar central (newel) i el seu capitell
-  b.add('plain', new THREE.CylinderGeometry(S.rIn, S.rIn + 0.03, 7.7, 10), S.cx, 3.85, S.cz, { tint: 0x6e747e });
-  b.add('plain', new THREE.CylinderGeometry(S.rIn + 0.08, S.rIn + 0.05, 0.12, 10), S.cx, 7.74, S.cz, { tint: 0x7e848e });
+  // Fase J: columna prima (radi 0,14), de pedra texturada; només sobresurt `stubH` (0,40 m) del terra de la sala: un tros baix que marca la vora del forat
+  const NW = S.newel; const nTop = top + NW.stubH;
+  b.add('stoneWorn', scaleUV(new THREE.CylinderGeometry(NW.radius, NW.radius + 0.02, nTop, 8), 1.2, nTop / TILE.stoneWorn), S.cx, nTop / 2, S.cz, { tint: 0x8a909c });
+  b.add('stoneWorn', new THREE.CylinderGeometry(NW.radius + 0.06, NW.radius + 0.04, 0.08, 8), S.cx, nTop + 0.04, S.cz, { tint: 0x9a9fa8 });
   // graons: caixes radials (irregulars de to i de gruix). El terra de joc és la rampa que passa pel centre de cada graó (belfry.js).
-  const stepDeg = total / S.steps; const midR = (S.rIn + S.rOut) / 2; const len = S.rOut - S.rIn + 0.05;
+  // Fase J: els graons arriben fins a la columna prima (r ≈ 0,12), amb UV en coordenades de món i desplaçament aleatori (cada graó és diferent).
+  const stepDeg = total / S.steps; const midR = (S.rIn + S.rOut) / 2; const r0 = 0.12; const len = S.rOut + 0.05 - r0; const stepR = (r0 + S.rOut + 0.05) / 2;
   for (let i = 0; i < S.steps; i++) {
     const th = S.startDeg + (i + 0.5) * stepDeg; const h = ((i + 0.5) / S.steps) * top;
     const a = deg(th);
-    const geo = new THREE.BoxGeometry(len, 0.26 + r() * 0.04, 0.36);
-    scaleUV(geo, 1 / TILE.stone);
-    b.add('stone', geo, S.cx + midR * Math.cos(a), h - 0.14, S.cz + midR * Math.sin(a), { rotY: -a, tint: jit(0x7b808a, 0.1, r) });
+    const geo = texBox(len, 0.25 + r() * 0.06, 0.36, TILE.stoneWorn, r);
+    b.add('stoneWorn', geo, S.cx + stepR * Math.cos(a), h - 0.14, S.cz + stepR * Math.sin(a), { rotY: -a, tint: jit(0x8a8f99, 0.12, r) });
   }
+  void midR;
   // forjat de la sala: rectangle de l'interior menys el sector del forat (vista en planta: shape (x, −z))
   {
     const s = new THREE.Shape();
@@ -1919,7 +1973,8 @@ function buildBelfryInterior(mats, parent) {
   // sostre de fusta, biga de les campanes (al llarg de Z) i dues bigues transversals
   const by = B.beamY;
   b.box('wood', { xMin: I.xMin, xMax: I.xMax, yMin: 10.22, yMax: 10.4, zMin: I.zMin, zMax: I.zMax }, 0x4a3f38);
-  b.box('wood', { xMin: -5.42, xMax: -5.18, yMin: by, yMax: 10.22, zMin: I.zMin, zMax: I.zMax }, TIMBER);
+  b.box('wood', { xMin: B.beamX - 0.12, xMax: B.beamX + 0.12, yMin: by, yMax: by + 0.28, zMin: I.zMin, zMax: I.zMax }, TIMBER);   // Fase J: biga més baixa
+  for (const zc of [I.zMin + 0.25, S.cz, I.zMax - 0.25]) b.box('wood', { xMin: B.beamX - 0.1, xMax: B.beamX + 0.1, yMin: by + 0.28, yMax: 10.22, zMin: zc - 0.1, zMax: zc + 0.1 }, TIMBER);   // puntals fins al sostre
   for (const zc of [-12.3, -9.7]) b.box('wood', { xMin: I.xMin, xMax: I.xMax, yMin: 10.02, yMax: 10.22, zMin: zc - 0.1, zMax: zc + 0.1 }, TIMBER);
   // taques de llum blava a les voltes de l'escala, sota cada lanceta (la llum de lluna entra per les obertures)
   for (const y of BEL_LANCET_Y) for (const face of [90, 180, 270]) {

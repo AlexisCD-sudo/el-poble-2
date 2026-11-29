@@ -40,24 +40,38 @@ export const BELFRY = {
     cx: -5.3, cz: -10.8, rIn: 0.30, rOut: 1.30, steps: 35, rise: 0.2, turns: 1.75, startDeg: -10,
     landingDeg: 40,                                                   // replà de sortida: el terra del nivell 0 arriba fins a 40° abans del primer graó
     headroom: 1.95,                                                   // espai mínim sota el forjat de la sala
+    // Fase J: la columna central (newel) s'aprima de 0,30 a 0,14 m (carril del jugador 0,30 → 0,46 m). `rIn` es manté (arrel dels graons i forat); la columna només sobresurt `stubH` per damunt del terra de la sala.
+    newel: { radius: 0.14, stubH: 0.4 },
   },
   // Les cordes i les campanes. `order` = ordre de la solució (índexs de `bells`): PETITA → GRAN → MITJANA.
   bells: [
-    { id: 'small', name: 'Campana petita', pos: { x: -5.3, z: -12.0 }, radius: 0.23, height: 0.45, freq: 880, rope: { x: -4.25, z: -12.0 } },
-    { id: 'large', name: 'Campana gran', pos: { x: -5.3, z: -10.95 }, radius: 0.43, height: 0.95, freq: 196, rope: { x: -4.25, z: -10.95 } },
-    { id: 'medium', name: 'Campana mitjana', pos: { x: -5.3, z: -9.8 }, radius: 0.33, height: 0.7, freq: 392, rope: { x: -4.25, z: -9.8 } },
+    { id: 'small', name: 'Campana petita', pos: { x: -5.6, z: -11.75 }, radius: 0.17, height: 0.34, freq: 880, rope: { x: -4.25, z: -11.75 } },
+    { id: 'large', name: 'Campana gran', pos: { x: -5.6, z: -10.8 }, radius: 0.32, height: 0.71, freq: 196, rope: { x: -4.25, z: -10.8 } },
+    { id: 'medium', name: 'Campana mitjana', pos: { x: -5.6, z: -9.85 }, radius: 0.25, height: 0.53, freq: 392, rope: { x: -4.25, z: -9.85 } },
   ],
   solution: ['small', 'large', 'medium'],
-  beamY: 9.95,                                                        // biga de les campanes (cara inferior)
+  beamY: 9.6,                                                         // biga de les campanes (cara inferior; Fase J: abans 9,95)
+  beamX: -5.6,                                                        // eix de la biga (Fase J: abans −5,3)
   ropeBottomY: 8.35,
   rope: { interact: { maxDistance: 1.15, coneDeg: 110 } },
   idleResetSeconds: 20,                                               // sense tocar res durant aquest temps, la seqüència parcial s'oblida
   resonanceSeconds: 9,
   swing: { seconds: 4.5, maxAmp: 0.32, omega: 5.0 },                  // oscil·lació de la campana (rad, decau exponencialment)
   light: { color: 0x9fb4d8, intensity: 1.4, distance: 7.5, decay: 2, y: 8.6 },
+  // Fase J: la MATEIXA llum es reutilitza a la planta baixa i a la boca de la porta (cap llum nova): segueix el jugador en alçada i, a baix, és més forta i càlida.
+  lightLow: { color: 0xffb468, intensity: 3.0, distance: 6.5, follow: 1.9, minY: 2.2, door: { xMax: -2.0, zc: -10.8, zHalf: 2.5 } },
 };
 
 // --- Geometria derivada (funcions pures) ---
+// Fase J: pla de la llum del campanar (pur, testable). `inside` = dins la torre (±0,3 m); `atDoor` = a la boca de la porta, amb la porta oberta.
+export function belfryLightPlan(B, px, pz, feetY, doorOpen) {
+  const T = B.tower.interior; const L = B.light; const Lo = B.lightLow; const D = Lo.door;
+  const inside = px > T.xMin - 0.3 && px < T.xMax + 0.3 && pz > T.zMin - 0.3 && pz < T.zMax + 0.3;
+  const atDoor = !!doorOpen && px >= T.xMax && px < D.xMax && Math.abs(pz - D.zc) < D.zHalf;
+  const k = Math.max(0, Math.min(1, 1 - feetY / B.tower.floorY));                  // 1 a terra, 0 a la sala
+  const y = Math.max(Lo.minY, Math.min(L.y, feetY + Lo.follow));
+  return { on: inside || atDoor, y, k, intensity: L.intensity + (Lo.intensity - L.intensity) * k, distance: L.distance + (Lo.distance - L.distance) * k, warmColor: Lo.color, coldColor: L.color };
+}
 export const deg = (a) => (a * Math.PI) / 180;
 const norm360 = (a) => ((a % 360) + 360) % 360;
 
@@ -82,7 +96,7 @@ export const BELFRY_COLLIDERS = (() => {
     R('BEL-TW', f.xMin, f.xMin + w, f.zMin, f.zMax),
     R('BEL-TN', f.xMin, f.xMax, f.zMin, f.zMin + w),
     R('BEL-TS', f.xMin, f.xMax, f.zMax - w, f.zMax),
-    Ci('BEL-NEWEL', S.cx, S.cz, S.rIn),
+    Ci('BEL-NEWEL', S.cx, S.cz, S.newel.radius),
   ];
   // Paret exterior de l'escala: anell de cercles (radi 0,3) amb el centre a 1,6 m, tret de l'arc de la porta (±35° al voltant de l'est).
   const N = 32;

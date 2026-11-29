@@ -13,7 +13,7 @@ import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js';
 import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (porta amb KEY-C, trencaclosques de lloses, cambra i clau)
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
 import { createBelfry } from './player/belfry.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes)
-import { BELFRY } from './world/belfryData.js';
+import { BELFRY, belfryLightPlan } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
 import { createNoteView, createReadView } from './ui/noteView.js';
 import { createCryptSounds } from './audio/cryptSounds.js';
@@ -607,9 +607,9 @@ function mausoleumFrame(dt, seconds) {   // llum interior, sons i esdeveniments
 // ---- Fase F: campanar (llum, campanes que oscil·len, cordes, sons) ----
 const belVisual = village.belfry; const belShown = { door: NaN }; const ropeT = [9, 9, 9];
 const BEL_BELL_SOUND = { small: 'bellSmall', large: 'bellLarge', medium: 'bellMedium' };
-let belLightT = 0;
+let belLightT = 0; const belWarm = new THREE.Color();   // Fase J: la llum del campanar també il·lumina la porta i la planta baixa (belfryLightPlan)
 function belfryFrame(dt, seconds) {
-  const px = camera.position.x; const pz = camera.position.z; const T = BELFRY.tower.interior;
+  const px = camera.position.x; const pz = camera.position.z;
   for (const ev of belfry.drainEvents()) {   // sons (el gest de l'usuari és la tecla E: l'AudioContext ja es pot crear)
     if (ev.type === 'doorOpen') cryptSounds.play('towerDoor');
     else if (ev.type === 'ring') { ropeT[ev.index] = 0; cryptSounds.play('rope'); cryptSounds.play(BEL_BELL_SOUND[ev.bell]); if (!ev.correct && !ev.free) cryptSounds.play('wrong'); }
@@ -621,10 +621,11 @@ function belfryFrame(dt, seconds) {
     ropeT[i] += dt; belVisual.setRopePull(i, Math.max(0, 1 - ropeT[i] / 0.6));
     belVisual.setBellAngle(i, belfry.bellAngle(i) + belfry.bellTremble(i) * 0.05 * Math.sin(seconds * 41 + i * 2));
   }
-  const inside = px > T.xMin - 0.3 && px < T.xMax + 0.3 && pz > T.zMin - 0.3 && pz < T.zMax + 0.3;
-  const L = BELFRY.light; const want = inside ? L.intensity * (belfry.solved ? 1.35 : 1) * (0.95 + 0.05 * Math.sin(seconds * 5.1) + belfry.bellTremble(0) * 0.4) : 0;
+  const L = BELFRY.light; const pl = belfryLightPlan(BELFRY, px, pz, feetY, belfry.isOpen());
+  const want = pl.on ? pl.intensity * (belfry.solved ? 1.35 : 1) * (0.95 + 0.05 * Math.sin(seconds * 5.1) + belfry.bellTremble(0) * 0.4) : 0;
   belLightT += (want - belLightT) * Math.min(1, 6 * dt);
-  belVisual.light.intensity = belLightT; belVisual.light.color.setHex(belfry.solved ? 0xb9d2ff : L.color);
+  belVisual.light.intensity = belLightT; belVisual.light.distance = pl.distance; belVisual.light.position.y = pl.y;
+  belVisual.light.color.setHex(belfry.solved ? 0xb9d2ff : L.color).lerp(belWarm.setHex(pl.warmColor), belfry.solved ? 0 : pl.k);
 }
 const cryptShown = { disc: [NaN, NaN, NaN], seal: -1, unlock: -1, lid: -1, key: null, sel: -2 };
 function syncCryptVisual(px, pz, dirX, dirZ, t) { // només toca la geometria quan l'estat ha canviat
