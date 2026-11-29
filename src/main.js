@@ -15,7 +15,7 @@ import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
 import { createBelfry } from './player/belfry.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes)
 import { BELFRY } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
-import { createNoteView } from './ui/noteView.js';
+import { createNoteView, createReadView } from './ui/noteView.js';
 import { createCryptSounds } from './audio/cryptSounds.js';
 import { createAudioEngine } from './audio/audioEngine.js';
 import { createAudioSystem } from './audio/audioSystem.js';
@@ -23,7 +23,7 @@ import { createZoneClassifier } from './audio/audioZones.js';   // Fase G
 // Fase D.3.1: menú de pausa, desar/carregar, documents i mapa (cada cosa al seu mòdul; aquí només es connecten)
 import { createPauseController } from './game/pauseState.js';
 import { captureState, canSave, applyState, readSave, writeSave, formatSavedAt } from './game/saveGame.js';
-import { createDocuments, documentDefs, DOCUMENT_IDS } from './player/documents.js';
+import { createDocuments, documentDefs, DOCUMENT_IDS, NARRATIVE_DOCS } from './player/documents.js';
 import { buildMapData, createMapProgress, buildMapModel } from './world/mapData.js';
 import { drawMap } from './ui/mapView.js';
 import { createPauseMenu } from './ui/pauseMenu.js';
@@ -446,11 +446,11 @@ let eyeY = EYE_HEIGHT;
 // Línia de visió de les portes de casa: només obstacles massissos (parets, escales), no els mobles baixos.
 const doorOccluders = buildColliders({ BUILDINGS, WALLS, PROPS: [], FURNITURE: [], STAIRS }).filter((c) => c.id !== 'CH-T'); // Fase F: el campanar ja és buit (les cordes s'han de poder veure des de dins)
 const cryptOccluders = buildColliders({ BUILDINGS: [], WALLS: [], PROPS: [], CRYPT_WALLS }).filter((c) => !c.id.startsWith('CH-N-B-')); // les peces de CH-N-B no són obstacles de visió
-const gameplay = createGameplay({ KEYS, SECRET_DOOR, churchDoor, houseDoors, occluders: doorOccluders, playerRadius: PLAYER_RADIUS, crypt: { def: CRYPT, occluders: cryptOccluders }, cemeteryGate: { gate: cemeteryGate, def: CEM_GATE, mech: CEM_GATE_MECH }, mausoleum: { mau: mausoleum, occluders: mausoleum.colliders.filter((c) => c.id !== 'MAU-PEDESTAL' && c.id !== 'MAU-LEAF') }, belfry: { bel: belfry } });
+const gameplay = createGameplay({ KEYS, SECRET_DOOR, churchDoor, houseDoors, occluders: doorOccluders, playerRadius: PLAYER_RADIUS, crypt: { def: CRYPT, occluders: cryptOccluders }, cemeteryGate: { gate: cemeteryGate, def: CEM_GATE, mech: CEM_GATE_MECH }, mausoleum: { mau: mausoleum, occluders: mausoleum.colliders.filter((c) => c.id !== 'MAU-PEDESTAL' && c.id !== 'MAU-LEAF') }, belfry: { bel: belfry }, narrative: { defs: NARRATIVE_DOCS, onRead: (id) => documents.discover(id) } });
 const cryptVisual = village.crypt;            // geometria i animacions de la cripta (grup propi, fora del poble)
 const audioEngine = createAudioEngine({ storage: (() => { try { return window.localStorage; } catch (e) { return null; } })() });   // Fase G: un sol context d'àudio
 const cryptSounds = createCryptSounds(audioEngine);
-const noteView = createNoteView(CRYPT);
+const noteView = createNoteView(CRYPT); const readView = createReadView();   // Fase I: lectura dels documents del món
 // Fase D.4: sota terra la llum ambiental passa a un to CÀLID (el de les espelmes) i una mica més alta; a la superfície no canvia res.
 const baseHemiSky = hemiLight.color.clone(); const baseHemiGround = hemiLight.groundColor.clone();
 const deepHemiSky = new THREE.Color(CRYPT.ambient.hemiSkyDeep); const deepHemiGround = new THREE.Color(CRYPT.ambient.hemiGroundDeep);
@@ -659,7 +659,7 @@ function cryptFrame(dt, seconds) { // arbres d'accés, llum, visibilitat i sons 
   cryptLightTarget += (want - cryptLightTarget) * Math.min(1, 6 * dt);
   cryptVisual.light.intensity = cryptLightTarget;
   for (const ev of gameplay.crypt.drainEvents()) if (CRYPT_SOUND[ev.type]) cryptSounds.play(CRYPT_SOUND[ev.type]);
-  noteView.setVisible(gameplay.crypt.note.isOpen());
+  noteView.setVisible(gameplay.crypt.note.isOpen()); readView.show(gameplay.reader.current());   // Fase I
 }
 const moveResult = createMoveResult(); // objecte reutilitzat cada fotograma (sense crear brossa)
 
@@ -713,7 +713,7 @@ overlay.addEventListener('click', () => { audioEngine.unlock(); requestLock(); }
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   pause.onLockChange(locked);
-  if (locked) { audioEngine.unlock(); audio.onResume(); } else audio.onPause();   // Fase G: l'àudio es crea amb el clic i se suspèn en pausa
+  if (locked) { audioEngine.unlock(); audio.onResume(); } else { audio.onPause(); gameplay.reader.close(); }   // Fase G: l'àudio es crea amb el clic i se suspèn en pausa
   if (!locked) leaveSlabMode(true);   // Fase E: en pausa el tauler es tanca a l'instant (l'estat de les lloses es manté)
   if (locked) {
     overlay.style.display = 'none'; pauseMenu.hide();

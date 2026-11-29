@@ -13,6 +13,7 @@
 
 import { createInventory, pickTarget, DOOR_INTERACTION } from './interactions.js';
 import { createCryptGame } from './crypt.js';
+import { createReader, readTargets } from './reader.js';   // Fase I: lectura de documents del món
 import { BELFRY_TEXT } from '../world/belfryData.js';   // Fase F: textos del campanar
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -124,6 +125,7 @@ export function createGameplay(opts) {
   for (const k of KEYS) containerOf[k.container] = k;
 
   const targets = [];
+  const reader = createReader(opts.narrative ? opts.narrative.defs : [], { onRead: opts.narrative && opts.narrative.onRead });   // Fase I: papers que es llegeixen amb E
   // 1. Porta de l'església (D1): la tecla E l'obre i la tanca (la lògica és a doors.js).
   targets.push({
     id: 'D1', x: churchDoor.centerX, z: churchDoor.hingeZ, range: churchDoor.interactRange, priority: 0,
@@ -305,6 +307,7 @@ export function createGameplay(opts) {
   const allKeyIds = () => [...KEYS.map((k) => k.id), ...(opts.crypt ? [opts.crypt.def.keyC.id] : []), ...(mu ? [mu.mau.def.key.id] : [])];
 
   let current = null;
+  targets.push(...readTargets(reader, coneCos));   // Fase I (després de tots els objectius anteriors: mai no els treu)
   const api = {
     inventory, secretDoor, containers, targets, houseDoors: doorsById, crypt, churchDoor, cemeteryGate: cg ? cg.gate : null, mausoleum: mu ? mu.mau : null, belfry: be ? be.bel : null,
     knownItemIds: allKeyIds,
@@ -340,11 +343,12 @@ export function createGameplay(opts) {
       if (mu) mu.mau.restore(snap.mausoleum || null);                  // partides anteriors a la Fase E: mausoleu tancat i tauler inicial
       if (be) be.bel.restore(snap.belfry || null);                     // partides anteriors a la Fase F: porta del campanar tancada, campanes sense resoldre
       if (cg) cg.gate.restore(snap.cemeteryGate || { open: false });   // partides de la D.3.1 (sense aquest camp): reixa tancada
-      msg.text = ''; msg.ttl = 0; current = null;
+      msg.text = ''; msg.ttl = 0; current = null; reader.close();
     },
     get message() { return msg.ttl > 0 ? msg.text : ''; },
     // L'objecte que activaria E ara mateix (o null) i el seu text d'indicació.
     get target() { return current; },
+    reader,                                              // Fase I: lectura de documents (reader.current() = el paper obert o null)
     get prompt() { return current ? current.prompt() : ''; },
     // Indicació discreta no actuable (Fase D.3): només quan no hi ha cap objectiu.
     hint(px, pz) { return !current && crypt ? crypt.hint(px, pz) : ''; },
@@ -353,6 +357,7 @@ export function createGameplay(opts) {
     update(dt, px, pz, dirX, dirZ, v) {
       setView(v);
       secretDoor.update(dt);
+      reader.update(px, pz);
       for (const c of Object.values(containers)) c.update(dt);
       for (const hd of houseDoors) hd.update(dt);
       if (crypt) crypt.update(dt, px, pz, dirX, dirZ);
@@ -365,6 +370,7 @@ export function createGameplay(opts) {
     // Tecla E: activa NOMÉS l'objecte seleccionat. Retorna el seu id o null.
     pressE(px, pz, dirX, dirZ, v) {
       setView(v);
+      if (reader.close()) return null;   // Fase I: E tanca la lectura oberta (no activa res més)
       current = pickTarget(targets, px, pz, dirX, dirZ, view);
       if (!current) return null;
       const t = current;

@@ -76,6 +76,7 @@ import { SYMBOL_CELLS, SYMBOL_ATLAS_SIZE, paintSymbols } from './cryptSymbols.js
 import { WORLD_TEXT } from './worldText.js';   // Fase D.6: textos del món en Pixel Monastery Script (mapes de bits generats)
 import { MAUSOLEUM, SLAB_PUZZLE, SLAB_MURAL, BELL_RELIEF } from './mausoleumData.js';
 import { CRYPT_BRAZIERS, BRAZIER, BELFRY_SCONCE } from './lightPoints.js';
+import { NARRATIVE_DOCS } from './narrativeDocs.js';
 import { CHEST_LID } from './chestLid.js';   // Fase H
 import { BELFRY, holeSector, deg, stairTotalDeg } from './belfryData.js';   // Fase F: campanar buit, escala de cargol i sala de les campanes   // Fase E: interior del mausoleu, tauler de lloses i cambra
 import { SYMBOL_BITMAPS } from './cryptSymbols.js';
@@ -5166,6 +5167,80 @@ export function createGroundGeometry(size, holes = []) {
 // ---------------------------------------------------------------------
 // FUNCIÓ PÚBLICA
 // ---------------------------------------------------------------------
+// ---------------------------------------------------------------------
+// FASE I — DOCUMENTS NARRATIUS: el paper de cada document i, si cal, el suport nou (lleixa baixa arrimada a la paret, sense col·lisió).
+// Grup FORA de `root` (com la cripta i el mausoleu): no compta a les estadístiques del poble. Tot és estàtic.
+// El paper reposa EXACTAMENT sobre la cara de dalt del moble (place.y) i té uns mil·límetres de gruix: ni levita ni s'enfonsa.
+// ---------------------------------------------------------------------
+function narrativeSupport(b, sp) {
+  const q = sp.box; const t = sp.top;
+  if (sp.style === 'wallTable') { // tauleta de fusta amb quatre potes (campanar)
+    b.box('wood', { xMin: q.xMin, xMax: q.xMax, yMin: t - 0.04, yMax: t, zMin: q.zMin, zMax: q.zMax }, WOOD_L);
+    for (const x of [q.xMin + 0.02, q.xMax - 0.05]) for (const z of [q.zMin + 0.02, q.zMax - 0.05]) b.box('wood', { xMin: x, xMax: x + 0.03, yMin: 0, yMax: t - 0.04, zMin: z, zMax: z + 0.03 }, WOOD_D);
+  } else if (sp.style === 'workTable') { // taula de treball del fosser: tauler de taulons, potes i una lleixa baixa
+    b.box('wood', { xMin: q.xMin, xMax: q.xMax, yMin: t - 0.05, yMax: t, zMin: q.zMin, zMax: q.zMax }, jit(0x6e6254, 0.06, b.rnd));
+    for (const x of [q.xMin + 0.03, q.xMax - 0.07]) for (const z of [q.zMin + 0.03, q.zMax - 0.07]) b.box('wood', { xMin: x, xMax: x + 0.04, yMin: 0, yMax: t - 0.05, zMin: z, zMax: z + 0.04 }, WOOD_D);
+    b.box('wood', { xMin: q.xMin + 0.04, xMax: q.xMax - 0.04, yMin: 0.28, yMax: 0.31, zMin: q.zMin + 0.03, zMax: q.zMax - 0.03 }, WOOD_D);
+  } else { // 'stoneLedge': lleixa de pedra sobre dues mènsules (mausoleu)
+    b.box('stone', { xMin: q.xMin, xMax: q.xMax, yMin: t - 0.05, yMax: t, zMin: q.zMin, zMax: q.zMax }, 0x707682);
+    for (const x of [q.xMin + 0.04, q.xMax - 0.14]) b.box('stone', { xMin: x, xMax: x + 0.1, yMin: t - 0.4, yMax: t - 0.05, zMin: q.zMin, zMax: q.zMax - 0.04 }, 0x5e6470);
+  }
+}
+
+// Ratlles de tinta il·legibles (línies manuscrites): capses primíssimes sobre el paper; no són text.
+function inkLines(b, n, w, d0, step, y, ink = 0x2a2418, x0 = 0) {
+  for (let i = 0; i < n; i++) {
+    const len = w * (0.62 + 0.38 * ((i * 37) % 7) / 6);
+    b.add('plainD', new THREE.BoxGeometry(len, 0.0015, 0.007), x0 - (w - len) / 2, y, d0 + i * step, { tint: ink });
+  }
+}
+
+function narrativePaper(b, d) {
+  const P = d.place; b.setFrame({ x: P.x, y: P.y, z: P.z, rotY: P.rotY });
+  const slab = (w, h, dp, x, y, z, tint) => b.add('plain', new THREE.BoxGeometry(w, h, dp), x, y + h / 2, z, { tint });
+  if (d.kind === 'notebook') {            // quadern de feina obert (petit: cap a la tauleta de 0,40 × 0,30), tapes fosques i un llapis
+    slab(0.34, 0.018, 0.24, 0, 0, 0, 0x2f2a22);
+    slab(0.15, 0.012, 0.21, -0.08, 0.018, 0, 0xd2c9ae); slab(0.15, 0.012, 0.21, 0.08, 0.018, 0, 0xd8cfb4);
+    inkLines(b, 7, 0.11, -0.08, 0.026, 0.0315, 0x2a2418, -0.08); inkLines(b, 6, 0.11, -0.08, 0.026, 0.0315, 0x2a2418, 0.08);
+    b.add('plain', new THREE.CylinderGeometry(0.006, 0.006, 0.12, 5).rotateZ(Math.PI / 2), 0.02, 0.036, 0.07, { tint: 0x8a6a30, rotY: 0.5 });
+  } else if (d.kind === 'letter') {       // sobre obert i la carta que en sobresurt
+    slab(0.21, 0.007, 0.15, -0.1, 0, -0.06, 0xcabd9c); slab(0.2, 0.004, 0.27, 0.06, 0.007, 0.03, 0xe6dec6);
+    inkLines(b, 9, 0.16, -0.08, 0.026, 0.0125, 0x2b2013, 0.06);
+  } else if (d.kind === 'note') {         // full doblegat i desplegat: nota breu
+    slab(0.2, 0.004, 0.27, 0, 0, 0, 0xe4ddcb);
+    inkLines(b, 10, 0.16, -0.11, 0.024, 0.0055, 0x262018);
+  } else if (d.kind === 'register') {     // llibre de registre obert: tapes de tela, columnes vermelles, dates manuscrites i una anotació al marge en una altra tinta
+    slab(0.5, 0.02, 0.26, 0, 0, 0, 0x2c3a2e);
+    slab(0.23, 0.012, 0.24, -0.122, 0.02, 0, 0xcdc3a4); slab(0.23, 0.012, 0.24, 0.122, 0.02, 0, 0xd2c8aa);
+    for (const x of [-0.18, -0.07, 0.07, 0.18]) b.add('plainD', new THREE.BoxGeometry(0.0025, 0.0015, 0.22), x, 0.0325, 0, { tint: 0x7a2a22 });
+    inkLines(b, 4, 0.1, -0.08, 0.05, 0.0335, 0x2a2418, -0.122); inkLines(b, 4, 0.1, -0.08, 0.05, 0.0335, 0x2a2418, 0.07);
+    b.add('plainD', new THREE.BoxGeometry(0.07, 0.0015, 0.006), 0.19, 0.0335, 0.05, { tint: 0x2a3a66, rotY: 0.5 });
+    b.add('plainD', new THREE.BoxGeometry(0.07, 0.0015, 0.006), 0.19, 0.0335, 0.08, { tint: 0x2a3a66, rotY: 0.45 });
+  } else if (d.kind === 'copy') {         // còpia en paper solt, escrita de pressa
+    slab(0.18, 0.004, 0.24, 0, 0, 0, 0xdad2be);
+    inkLines(b, 8, 0.14, -0.09, 0.024, 0.0055, 0x2e2a22);
+  } else {                                // carta de l'alcalde: full gran amb un segell de cera vermella i un sobre al darrere
+    slab(0.24, 0.006, 0.17, 0.04, 0, -0.12, 0xcfc3a2); slab(0.24, 0.004, 0.32, 0, 0.006, 0.02, 0xe8dfc4);
+    inkLines(b, 10, 0.19, -0.1, 0.026, 0.0105, 0x2b2013);
+    b.add('plain', new THREE.CylinderGeometry(0.024, 0.026, 0.006, 8), 0.06, 0.013, 0.12, { tint: 0x7a2a22 });
+  }
+  b.setFrame(null);
+}
+
+function buildNarrativeProps(mats, parent) {
+  const group = makeGroup('NarrativeDocs', 'NAR-DOCS');
+  NARRATIVE_DOCS.forEach((d, i) => {
+    const g = makeGroup(`Doc-${d.id}`, d.id); const b = new Builder(g, mats, 9900 + i);
+    if (d.support.type === 'new') narrativeSupport(b, d.support);
+    narrativePaper(b, d);
+    b.finish(); group.add(g);
+  });
+  parent.add(group);
+  group.updateMatrixWorld(true);
+  group.traverse((o) => { o.matrixAutoUpdate = false; });
+  return { group, dispose() { group.removeFromParent(); group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } };
+}
+
 export function buildVillage(scene, options = {}) {
   if (!scene || typeof scene.add !== 'function') fail('buildVillage(scene): cal una escena Three.js');
   const opts = {
@@ -5220,6 +5295,7 @@ export function buildVillage(scene, options = {}) {
   scene.add(root);
   const mausoleum = opts.cemetery ? buildMausoleumMechanism(mats, scene) : null; // Fase E: FORA de `root` (grup propi, com la cripta): no compta al poble ni al cementiri
   const belfry = opts.belfry !== false ? buildBelfryInterior(mats, scene) : null; // Fase F: interior del campanar, FORA de `root` (no compta a stats.triangles del poble)
+  const narrative = buildNarrativeProps(mats, scene);                              // Fase I: papers i suports nous, FORA de `root` (no compta a stats.triangles)
   const crypt = opts.cemetery && opts.crypt !== false ? buildCrypt(mats, scene) : null; // Fase D.3: FORA de `root` (no compta a stats.triangles)
 
   // Tot és estàtic: calculem les matrius una vegada i deixem d'actualitzar-les.
@@ -5249,6 +5325,7 @@ export function buildVillage(scene, options = {}) {
     if (crypt) crypt.dispose();
     if (belfry) belfry.dispose();
     if (mausoleum) { mausoleum.group.removeFromParent(); mausoleum.dispose(); }
+    narrative.dispose();
     root.removeFromParent();
     root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     Object.values(mats).forEach((m) => m.dispose());

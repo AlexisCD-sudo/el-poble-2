@@ -50,7 +50,7 @@ const CSS = `
 .fv-docview { min-width: 0; padding: 14px 20px; border: 2px solid #5a4630; background: rgba(255,248,225,0.3); }
 .fv-doc-title { font-family: ${FONT}; font-size: ${BIG}px; font-weight: normal; line-height: 1.1; margin-bottom: 2px; }
 .fv-doc-src { font-size: ${SMALL}px; line-height: 1.2; opacity: 0.75; margin-bottom: 12px; }
-.fv-doc-text { font-size: ${BIG}px; line-height: 1.3; }
+.fv-doc-text { font-size: ${BIG}px; line-height: 1.3; white-space: pre-line; }
 .fv-doc-symbols { display: flex; gap: 20px; align-items: center; margin-top: 16px; }
 .fv-doc-symbols canvas { image-rendering: pixelated; }
 .fv-map { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
