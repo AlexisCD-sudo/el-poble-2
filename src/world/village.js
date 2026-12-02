@@ -78,11 +78,14 @@ import { MAUSOLEUM, SLAB_PUZZLE, SLAB_MURAL, BELL_RELIEF } from './mausoleumData
 import { CRYPT_BRAZIERS, BRAZIER, BELFRY_SCONCE } from './lightPoints.js';
 import { NARRATIVE_DOCS } from './narrativeDocs.js';
 import { CHEST_LID } from './chestLid.js';   // Fase H
+import { MATERIALS_V2_ENABLED, REFINE, tuneLight } from './artDirection.js';   // Fase K: direcció artística PS2 (interruptor ?art=legacy)
+import { refineTexture } from './textureRefine.js';
+import { PAINTERS_V2, SIZES_V2, withCobbleAging, isIronTint } from './materialArt.js';   // Fase M: pintors nous de pedra, teulada, fusta, terra, metall i empedrat envellit
 import { BELFRY, holeSector, deg, stairTotalDeg } from './belfryData.js';   // Fase F: campanar buit, escala de cargol i sala de les campanes   // Fase E: interior del mausoleu, tauler de lloses i cambra
 import { SYMBOL_BITMAPS } from './cryptSymbols.js';
 
 const EPS = 1e-9;
-const TILE = { stone: 4, roof: 4, wood: 2, earth: 2, bedding: 2, stoneWorn: 2 }; // metres per rajola de textura (≈16 px/m)
+const TILE = { stone: 4, roof: 4, wood: 2, earth: 2, bedding: 2, stoneWorn: 2, metal: 1, facade: 4 }; // metres per rajola de textura (≈16 px/m; amb l'art nou pedra/teulada 32 px/m, fusta/terra 32 px/m, metall 64 px/m)
 
 function fail(msg) {
   throw new Error(`[village.js] ${msg}`);
@@ -117,7 +120,7 @@ function jit(hex, amount, rnd) {
 // `painter(px, w, h)` dibuixa amb px(x, y, 0xRRGGBB, alfa). Les coordenades
 // donen la volta (textura repetible). Sense <canvas> (p. ex. en Node) retorna
 // null i el poble es fa amb colors plans.
-function makeTexture(w, h, painter) {
+function makeTexture(w, h, painter, refineKey) {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
   const canvas = document.createElement('canvas');
   canvas.width = w;
@@ -136,10 +139,16 @@ function makeTexture(w, h, painter) {
     d[i + 3] = a;
   };
   painter(px, w, h);
-  ctx.putImageData(img, 0, 0);
+  const refine = refineKey && MATERIALS_V2_ENABLED ? REFINE[refineKey] : null;   // Fase K: ampliació ×2 + desgast (sense filtre borrós)
+  if (refine) {
+    const r = refineTexture(d, w, h, refine);
+    canvas.width = r.w; canvas.height = r.h;
+    const ctx2 = canvas.getContext('2d'); const img2 = ctx2.createImageData(r.w, r.h); img2.data.set(r.data); ctx2.putImageData(img2, 0, 0);
+  } else ctx.putImageData(img, 0, 0);
   const t = new THREE.CanvasTexture(canvas);
   t.magFilter = THREE.NearestFilter;              // píxel visible
-  t.minFilter = THREE.NearestMipmapNearestFilter; // píxel dur, sense parpelleig lluny
+  t.minFilter = refine ? THREE.LinearMipmapLinearFilter : THREE.NearestMipmapNearestFilter;   // Fase K: de lluny, transició suau (menys parpelleig)
+  if (refine) t.anisotropy = 4;                   // terres i parets vistos en angle rasant, més nítids
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = THREE.SRGBColorSpace;
@@ -682,13 +691,17 @@ export function paintEngrave(px) {
 
 
 function createTextures(enabled) {
-  const t = { stone: null, roof: null, wood: null, cobble: null, ivy: null, moss: null, grass: null, patch: null, glow: null, bark: null, leaf: null, moonPatch: null, door: null, pine: null, rugA: null, rugB: null, rugC: null, bedding: null, web: null, dirt: null, sign: null, engrave: null, symbol: null, stoneWorn: null };
+  const t = { stone: null, roof: null, wood: null, cobble: null, ivy: null, moss: null, grass: null, patch: null, glow: null, bark: null, leaf: null, moonPatch: null, door: null, pine: null, metal: null, facade: null, rugA: null, rugB: null, rugC: null, bedding: null, web: null, dirt: null, sign: null, engrave: null, symbol: null, stoneWorn: null };
   if (!enabled) return t;
-  t.stone = makeTexture(64, 64, paintStone);
-  t.stoneWorn = makeTexture(64, 64, paintStoneWorn);
-  t.roof = makeTexture(64, 64, paintRoof);
-  t.wood = makeTexture(32, 32, paintWood);
-  t.cobble = makeTexture(128, 128, paintCobble); // 8 m per rajola (16 px/m)
+  const v2 = MATERIALS_V2_ENABLED;   // Fase M: materials nous només amb la direcció artística nova (?art=legacy → pintors anteriors)
+  const S2 = SIZES_V2;
+  t.stone = v2 ? makeTexture(S2.stone, S2.stone, PAINTERS_V2.stone, 'stone') : makeTexture(64, 64, paintStone, 'stone');
+  t.facade = v2 ? makeTexture(S2.facade, S2.facade, PAINTERS_V2.facade, 'facade') : t.stone;   // Fase M.1: parets llises (amb ?art=legacy, la pedra anterior)
+  t.stoneWorn = makeTexture(64, 64, paintStoneWorn, 'stoneWorn');
+  t.roof = v2 ? makeTexture(S2.roof, S2.roof, PAINTERS_V2.roof, 'roof') : makeTexture(64, 64, paintRoof, 'roof');
+  t.wood = v2 ? makeTexture(S2.wood, S2.wood, PAINTERS_V2.wood, 'wood') : makeTexture(32, 32, paintWood, 'wood');
+  t.cobble = makeTexture(128, 128, v2 ? withCobbleAging(paintCobble) : paintCobble, 'cobble'); // 8 m per rajola (16 px/m)
+  t.metal = v2 ? makeTexture(S2.metal, S2.metal, PAINTERS_V2.metal) : null;
   t.ivy = makeTexture(32, 64, paintIvy);
   t.moss = makeTexture(32, 16, paintMoss);
   t.grass = makeTexture(16, 16, paintGrass);
@@ -705,7 +718,7 @@ function createTextures(enabled) {
   t.bedding = makeTexture(BEDDING_TILE, BEDDING_TILE, paintBedding);
   t.web = makeTexture(WEB_CELL * 3, WEB_CELL, paintWeb);
   // Fase D.2 (cementiri): terra batuda, cartell CT2 i atles de gravats de les làpides
-  t.dirt = makeTexture(32, 32, paintDirt);
+  t.dirt = v2 ? makeTexture(S2.dirt, S2.dirt, PAINTERS_V2.dirt, 'dirt') : makeTexture(32, 32, paintDirt, 'dirt');
   t.sign = makeTexture(SIGN_TEX.w, SIGN_TEX.h, paintCemSign);
   t.engrave = makeTexture(ENGRAVE_SIZE[0], ENGRAVE_SIZE[1], paintEngrave);
   if (t.sign) { t.sign.wrapS = THREE.ClampToEdgeWrapping; t.sign.wrapT = THREE.ClampToEdgeWrapping; }
@@ -757,6 +770,8 @@ function createMaterials(tex) {
     }),
     plain: lam({}),                               // pedra llisa, fusta fosca, vegetació…
     plainD: lam({ side: THREE.DoubleSide }),       // ferro i peces buides (dues cares)
+    facade: lam({ map: tex.facade }),   // Fase M.1: cossos de paret de cases i església (gris llis, sense carreus); `stone` queda per a sòcols, cantoneres, murs i paviments
+    metal: lam({ map: tex.metal, side: THREE.DoubleSide }),   // Fase M: ferro amb òxid/picat (el Builder hi redirigeix els tints de ferro de 'plainD'; sense textura = plainD)
     glass: lam({}),                                // vidres de finestra: sempre foscos
     // Vidre de les finestres reals (Fase C): translúcid (12 %), sense escriure profunditat: es veu l'exterior a través seu.
     pane: lam({ transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide, flatShading: false }),
@@ -939,7 +954,11 @@ class Builder {
   setFrame(f) { this.frame = f; return this; }
 
   // Afegeix una geometria en coordenades locals (del frame actiu).
+  // Fase M: el ferro (tints foscos i grisos de 'plainD') rep la textura de metall quan hi és (art nou); sense textura es queda 'plainD'.
+  ironKey(key, tint) { return key === 'plainD' && this.mats.metal && this.mats.metal.map && isIronTint(tint) ? 'metal' : key; }
+
   add(key, geo, x = 0, y = 0, z = 0, o = {}) {
+    key = this.ironKey(key, o.tint);
     if (!this.mats[key]) fail(`Material desconegut '${key}'`);
     const f = this.frame;
     let wx = x; let wy = y; let wz = z; let ry = o.rotY || 0;
@@ -982,6 +1001,7 @@ class Builder {
   box(key, b, tint) {
     const w = b.xMax - b.xMin; const h = b.yMax - b.yMin; const d = b.zMax - b.zMin;
     if (!(w > 0 && h > 0 && d > 0)) fail(`Caixa amb mides no positives (${this.group.name}/${key})`);
+    key = this.ironKey(key, tint);
     const g = texBox(w, h, d, TILE[key], this.rnd);
     return this.add(key, g, (b.xMin + b.xMax) / 2, (b.yMin + b.yMax) / 2, (b.zMin + b.zMax) / 2, { tint });
   }
@@ -1116,7 +1136,7 @@ function addPrism(b, span, length, eave, ridge, tint) {
   s.lineTo(-h, 0);
   const g = new THREE.ExtrudeGeometry(s, { depth: length, bevelEnabled: false });
   scaleUV(g, 1 / TILE.stone);
-  b.add('stone', g, 0, 0, 0, { tint });
+  b.add('facade', g, 0, 0, 0, { tint });
 }
 
 // Frame local de l'edifici: X = a través del carener, Z = al llarg del carener.
@@ -1370,7 +1390,7 @@ function buildHollowHouse(group, mats, building, seed) {
     const info = faceInfo(fp, face);
     const t = wallThickness(building, face);
     b.setFrame(info.frame);
-    b.add('stone', extrudeWall(gableShape(info.len / 2, eave, ridge, null, openWindowList(building, face)), t), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
+    b.add('facade', extrudeWall(gableShape(info.len / 2, eave, ridge, null, openWindowList(building, face)), t), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
     b.setFrame(null);
   }
   // Parets laterals (E i W) amb el pas de la porta, i la cunya sota el pendent de la teulada.
@@ -1383,8 +1403,8 @@ function buildHollowHouse(group, mats, building, seed) {
     const x0 = Math.min(xa, xb); const x1 = Math.max(xa, xb);
     const doorLocal = door && door.face === face ? { x: (door.center.z - fi.center) * fi.sign, width: door.width, height: door.height } : null;
     b.setFrame(fi.frame);
-    b.add('stone', extrudeWall(houseSideShape(x0, x1, eave, doorLocal, openWindowList(building, face)), t), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
-    b.add('stone', naveWedge(x0, x1, t, eave, slope), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
+    b.add('facade', extrudeWall(houseSideShape(x0, x1, eave, doorLocal, openWindowList(building, face)), t), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
+    b.add('facade', naveWedge(x0, x1, t, eave, slope), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
     b.setFrame(null);
   }
 
@@ -1679,7 +1699,7 @@ function buildNave(group, mats, building, seed) {
   const len = info.len;
   const doorLocal = door ? { x: (door.center.x - info.center) * info.sign, width: door.width, height: door.height } : null;
   b.setFrame(info.frame);
-  b.add('stone', extrudeWall(gableShape(len / 2, eave, ridge, doorLocal), tS), 0, 0, 0, { tint: st.wall, colorFn: depthShade(tS, inner) });
+  b.add('facade', extrudeWall(gableShape(len / 2, eave, ridge, doorLocal), tS), 0, 0, 0, { tint: st.wall, colorFn: depthShade(tS, inner) });
   b.setFrame(null);
   const nInfo = faceInfo(fp, 'north');
   b.setFrame(nInfo.frame);
@@ -1690,7 +1710,7 @@ function buildNave(group, mats, building, seed) {
     const xl = (SECRET_DOOR.center.x - nInfo.center) * nInfo.sign;
     sdHoles.push(gothicHole(xl, SECRET_DOOR.width, 0.02, SECRET_DOOR.height - 0.7 - 0.02, 0.7));
   }
-  b.add('stone', extrudeWall(gableShape(nInfo.len / 2, eave, ridge, null, [], sdHoles), tN), 0, 0, 0, { tint: st.wall, colorFn: depthShade(tN, inner) });
+  b.add('facade', extrudeWall(gableShape(nInfo.len / 2, eave, ridge, null, [], sdHoles), tN), 0, 0, 0, { tint: st.wall, colorFn: depthShade(tN, inner) });
   b.setFrame(null);
 
   const sideInfo = {};
@@ -1706,8 +1726,8 @@ function buildNave(group, mats, building, seed) {
     const windowXs = NAVE.bays.map((bay) => (it.zMin + bay - fi.center) * fi.sign);
     b.setFrame(fi.frame);
     const sideHoles = face === 'west' && building.id === 'CH-N' ? [buildNaveDoorHole(fi)] : [];   // Fase F: pas de la porta del campanar
-    b.add('stone', extrudeWall(sideWallShape(x0, x1, eave, windowXs, sideHoles), t), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
-    b.add('stone', naveWedge(x0, x1, t, eave, slope), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
+    b.add('facade', extrudeWall(sideWallShape(x0, x1, eave, windowXs, sideHoles), t), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
+    b.add('facade', naveWedge(x0, x1, t, eave, slope), 0, 0, 0, { tint: st.wall, colorFn: depthShade(t, inner) });
     const W = NAVE.window;
     for (const cx of windowXs) { // creu de fusta al mig del gruix de la paret
       b.box('wood', { xMin: cx - 0.025, xMax: cx + 0.025, yMin: W.sill - 0.02, yMax: W.sill + W.straight + 0.3, zMin: -t / 2 - 0.025, zMax: -t / 2 + 0.025 }, NAVE.tint.bar);
@@ -1782,7 +1802,7 @@ function buildTower(group, mats, building, seed) {
     && n.visual.footprint.zMin < fp.zMax && n.visual.footprint.zMax > fp.zMin);
   const bodyXMax = nave ? nave.visual.footprint.xMin : fp.xMax;
   buildTowerShell(b, fp, st, bodyH, bodyXMax);   // Fase F: ja no és un bloc massís; parets de 0,4 m amb lancetes i obertures reals (només la cara est, dins la nau, segueix massissa)
-  if (nave) b.box('stone', { xMin: bodyXMax, xMax: fp.xMax, yMin: nave.visual.eaveHeight, yMax: bodyH, zMin: fp.zMin, zMax: fp.zMax + TOWER.southBump }, st.wall);
+  if (nave) b.box('facade', { xMin: bodyXMax, xMax: fp.xMax, yMin: nave.visual.eaveHeight, yMax: bodyH, zMin: fp.zMin, zMax: fp.zMax + TOWER.southBump }, st.wall);
   b.box('stone', { xMin: fp.xMin - 0.1, xMax: fp.xMax + 0.1, yMin: bodyH - 0.25, yMax: bodyH, zMin: fp.zMin - 0.1, zMax: fp.zMax + 0.1 }, 0xe6e6ee);
   // Socle: si la nau és adossada, s'atura a la seva cara exterior (no pot sobresortir dins l'interior).
   b.box('stone', { xMin: fp.xMin - 0.07, xMax: nave ? bodyXMax : fp.xMax + 0.07, yMin: 0, yMax: 0.6, zMin: fp.zMin - 0.07, zMax: fp.zMax + 0.07 }, 0x8f9482);
@@ -1886,7 +1906,7 @@ function buildTowerShell(b, fp, st, bodyH, bodyXMax) {
     for (const y of BEL_LANCET_Y) holes.push(gothicHole(0, 0.26, y + 0.06, 0.7, 0.2));
     holes.push(archHolePath(0, BEL_OPENING.w, TOWER.belfryY, BEL_OPENING.straight));
     b.setFrame({ ...info.frame, z: info.frame.z + (f.face === 'south' ? f.off : 0) });
-    b.add('stone', extrudeWall(towerWallShape(xr[0], xr[1], bodyH, holes), f.thick), 0, 0, 0, { tint: st.wall, colorFn: depthShade(f.thick, NAVE.tint.inner) });
+    b.add('facade', extrudeWall(towerWallShape(xr[0], xr[1], bodyH, holes), f.thick), 0, 0, 0, { tint: st.wall, colorFn: depthShade(f.thick, NAVE.tint.inner) });
     b.setFrame(null);
   }
 }
@@ -2299,8 +2319,9 @@ function buildCobwebs(mats, parent) {
 function buildInteriorLights(parent) {
   const lights = [];
   for (const L of INTERIOR_LIGHTS) {
-    const light = new THREE.PointLight(0xffb468, L.intensity, L.distance, 2);
-    light.position.set(L.x, L.y, L.z);
+    const T = tuneLight(L.id, L, false);   // Fase L: intensitat, abast i posició ajustats a artDirection.js (idèntics amb ?art=legacy)
+    const light = new THREE.PointLight(0xffb468, T.intensity, T.distance, 2);
+    light.position.set(T.x, T.y, T.z);
     light.name = L.id;
     parent.add(light);
     lights.push(light);
@@ -3231,8 +3252,9 @@ function buildChurchDecor(mats, parent, opts) {
   parent.add(g);
   let light = null;
   if (opts.candleLight) { // UNA sola llum puntual, càlida i baixa, per als ciris de l'altar
-    light = new THREE.PointLight(0xffb468, opts.candleIntensity, opts.candleDistance, 2);
-    light.position.set(0, 1.5, (it.zMin + 1.9));
+    const T = tuneLight('CHURCH', { intensity: opts.candleIntensity, distance: opts.candleDistance, x: 0, y: 1.5, z: it.zMin + 1.9 }, false);   // Fase L
+    light = new THREE.PointLight(0xffb468, T.intensity, T.distance, 2);
+    light.position.set(T.x, T.y, T.z);
     light.name = 'ChurchCandles';
     parent.add(light);
   }
@@ -4830,7 +4852,7 @@ function buildMausoleumMechanism(mats, parent) {
   kb.finish(); root.add(key);
 
   // ---- llum única ----
-  const L = M.light; const light = new THREE.PointLight(L.color, 0, L.distance, L.decay);
+  const L = M.light; const light = new THREE.PointLight(L.color, 0, tuneLight('MAU', L, false).distance, L.decay);   // Fase L: abast ajustat
   markDynamic(light); light.name = 'MausoleumLight'; light.position.set(L.hall.x, L.hall.y, L.hall.z); root.add(light);
 
   parent.add(root);
@@ -5173,7 +5195,7 @@ function buildCrypt(mats, scene) {
 
   // Llum puntual càlida única; es mou al racó d'espelmes més proper al jugador (main.js).
   const L = D.light;
-  const light = new THREE.PointLight(L.color, 0, L.distance, L.decay);
+  const light = new THREE.PointLight(L.color, 0, tuneLight('CRYPT', L, false).distance, L.decay);   // Fase L: abast ajustat
   markDynamic(light); light.name = 'CryptLight'; light.position.set(D.lights[2].x, D.lights[2].y, D.lights[2].z);
   cryptRoot.add(light);
 

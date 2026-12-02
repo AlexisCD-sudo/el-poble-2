@@ -1,78 +1,82 @@
 // =====================================================================
-// THE FORGOTTEN VILLAGE — MENÚ DE PAUSA (Fase D.3.1): capa DOM medieval (pergamí, fusta i pedra)
+// THE FORGOTTEN VILLAGE — MENÚ DE PAUSA (Fase D.3.1; redissenyat a la Fase K: fosc i minimalista, amb la pestanya Controls)
 // =====================================================================
 // Només dibuixa i delega: no conté lògica del joc. Es crea amb `createPauseMenu({ model, actions, drawMap })`:
 //   model   = { getInventory() → entrades, getDocuments() → entrades, getMap() → model del mapa, getSaveInfo() → { status, savedAt } }
 //   actions = { resume(), save() → { ok, message }, load() → { ok, message } }
 // La capa és INTERACTIVA (el ratolí és lliure mentre és oberta). Sense animacions CSS ni transparències cares: és un fons fosc pla.
-// Seccions: Inventari, Documents, Mapa, Guardar, Carregar + «Tornar al joc». Tot el text és en català.
+// Seccions: Inventari, Documents, Mapa, Controls, So (si hi ha àudio), Guardar, Carregar + «Tornar al joc». Tot el text és en català.
 // =====================================================================
 import { SYMBOL_BITMAPS } from '../world/cryptSymbols.js';
 import { inventorySummary, NO_DOCUMENTS_TEXT, NO_SAVE_TEXT } from './menuModel.js';
 import { mapSize, MAP_SCALE } from './mapView.js';
 import { formatSavedAt } from '../game/saveGame.js';
-import { FONT_PIXEL, TEXT_MIN, createArrow } from './theme.js';   // Fase D.6: Pixel Monastery Script és l'única tipografia
+import { FONT_PIXEL, TEXT_MIN, PIXEL_GRID, COLORS, createArrow } from './theme.js';   // Fase K: tipografia interior (Pixelify Sans)
+import { CONTROLS } from './titleScreen.js';
 
-export const TABS = [['inventari', 'Inventari'], ['documents', 'Documents'], ['mapa', 'Mapa'], ['guardar', 'Guardar'], ['carregar', 'Carregar']];
+export const TABS = [['inventari', 'Inventari'], ['documents', 'Documents'], ['mapa', 'Mapa'], ['controls', 'Controls'], ['guardar', 'Guardar'], ['carregar', 'Carregar']];
 
 const DEFAULT_HINT = 'Esc - tornar al joc';
-const FONT = FONT_PIXEL; const BIG = 30; const SMALL = TEXT_MIN;   // 30 px = mida nativa de la font; 24 px = mínim per als textos petits
-const INK = '#2b2013';
+const FONT = FONT_PIXEL; const BIG = PIXEL_GRID; const SMALL = TEXT_MIN;   // mida base i mida mínima de la interfície
+const INK = '#1d1b17';   // tinta fosca: només per als símbols dibuixats sobre el paper dels documents
 const MATERIAL_COLOR = { bronze: '#a47b3f', iron: '#6a6e7a', blackIron: '#34343c' };
 
 const CSS = `
-.fv-pause { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; background: rgba(5,4,3,0.86); font-family: ${FONT}; font-synthesis: none; color: ${INK}; user-select: none; }
-.fv-frame { box-sizing: border-box; width: min(96vw, 980px); height: min(92vh, 660px); display: flex; border: 7px solid #34312d; outline: 2px solid #15130f; box-shadow: 0 0 0 3px #4a453d, 0 0 60px #000; background: #2a1f16; }
-.fv-nav { width: 240px; flex: none; display: flex; flex-direction: column; padding: 16px 12px; gap: 8px; background: linear-gradient(90deg, #2e2218, #3a2b1d 60%, #2e2218); border-right: 4px solid #17110b; overflow: hidden; }
-.fv-title { font-family: ${FONT}; text-align: center; color: #cdbd96; font-size: ${BIG}px; letter-spacing: 0; line-height: 1.1; font-weight: normal; margin: 2px 0 10px; border-bottom: 1px solid #6b5636; padding-bottom: 10px; }
-.fv-btn { font-family: ${FONT}; font-size: ${BIG}px; letter-spacing: 0; line-height: 1; padding: 6px 8px; color: #d6c8a2; background: linear-gradient(#4a3826, #3a2b1d); border: 2px solid #1c140d; border-radius: 2px; box-shadow: inset 0 1px 0 #6b5636; cursor: pointer; text-align: center; font-weight: normal; }
-.fv-nav .fv-btn[data-tab] { font-family: ${FONT}; font-size: ${BIG}px; letter-spacing: 0; line-height: 1; padding: 6px 8px; font-weight: normal; }   /* botons de navegació: 30 px exactes */
-.fv-btn:hover, .fv-btn:focus-visible { background: linear-gradient(#5a4530, #46341f); color: #efe2bd; outline: none; }
-.fv-btn.fv-active { background: linear-gradient(#cdbd96, #b9a77c); color: ${INK}; border-color: #5a4630; box-shadow: inset 0 0 0 1px #e3d6b2; }
+.fv-pause { position: fixed; inset: 0; z-index: 1000; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,0.93); font-family: ${FONT}; font-synthesis: none; color: ${COLORS.bone}; user-select: none; }
+.fv-frame { box-sizing: border-box; width: min(96vw, 980px); height: min(92vh, 660px); display: flex; border: 1px solid ${COLORS.line}; background: ${COLORS.panel}; }
+.fv-nav { width: 240px; flex: none; display: flex; flex-direction: column; padding: 18px 0; gap: 2px; background: #060608; border-right: 1px solid ${COLORS.line}; overflow: hidden; }
+.fv-title { font-family: ${FONT}; text-align: left; color: ${COLORS.boneDim}; font-size: ${SMALL}px; letter-spacing: 0.22em; text-transform: uppercase; line-height: 1.1; font-weight: normal; margin: 0 18px 14px; padding-bottom: 12px; border-bottom: 1px solid ${COLORS.line}; }
+.fv-btn { font-family: ${FONT}; font-size: ${BIG}px; letter-spacing: 0.03em; line-height: 1; padding: 9px 18px 9px 15px; color: #7d7c77; background: none; border: 0; border-left: 3px solid transparent; border-radius: 0; cursor: pointer; text-align: left; font-weight: normal; transition: color 120ms ease, background 120ms ease; }
+.fv-nav .fv-btn[data-tab] { font-family: ${FONT}; font-size: ${BIG}px; line-height: 1; }
+.fv-btn:hover, .fv-btn:focus-visible { color: ${COLORS.bone}; background: #0e0e11; outline: none; }
+.fv-btn.fv-active { color: ${COLORS.bone}; background: #141418; border-left-color: ${COLORS.bone}; }
 .fv-spacer { flex: 1; }
-.fv-resume { background: linear-gradient(#3b3a36, #2c2b28); border-color: #12110f; }
-.fv-hint { text-align: center; color: #9a8a6a; font-size: ${SMALL}px; line-height: 1.1; margin-top: 4px; }
-.fv-content { flex: 1; min-width: 0; overflow: auto; padding: 18px 24px; background: radial-gradient(ellipse at center, #d3c49e 0%, #c3b189 70%, #a9966b 100%); }
-.fv-h { margin: 0 0 2px; font-family: ${FONT}; font-weight: normal; font-size: ${BIG}px; letter-spacing: 0; line-height: 1.1; }
-.fv-sub { margin: 0 0 14px; font-size: ${SMALL}px; line-height: 1.2; opacity: 0.8; border-bottom: 1px solid rgba(43,32,19,0.35); padding-bottom: 6px; }
-.fv-key { display: flex; gap: 14px; align-items: center; padding: 10px 12px; margin-bottom: 10px; border: 2px solid #5a4630; background: rgba(255,248,225,0.22); }
-.fv-key.fv-locked { border-style: dashed; opacity: 0.7; background: rgba(43,32,19,0.10); }
-.fv-key canvas { image-rendering: pixelated; flex: none; background: rgba(43,32,19,0.12); border: 1px solid rgba(43,32,19,0.4); }
+.fv-resume { margin-top: 6px; border-top: 1px solid ${COLORS.line}; padding-top: 14px; }
+.fv-hint { text-align: left; color: #6b6a66; font-size: ${SMALL}px; line-height: 1.1; margin: 6px 18px 0; }
+.fv-content { flex: 1; min-width: 0; overflow: auto; padding: 22px 28px; background: ${COLORS.panel}; color: #d0cec6; scrollbar-color: #3a3a3e #0a0a0c; }
+.fv-h { margin: 0 0 2px; font-family: ${FONT}; font-weight: normal; font-size: ${BIG + 4}px; letter-spacing: 0.06em; line-height: 1.1; color: ${COLORS.bone}; }
+.fv-sub { margin: 0 0 16px; font-size: ${SMALL}px; line-height: 1.2; color: ${COLORS.boneDim}; border-bottom: 1px solid ${COLORS.line}; padding-bottom: 8px; }
+.fv-key { display: flex; gap: 14px; align-items: center; padding: 10px 12px; margin-bottom: 10px; border: 1px solid #34343a; background: #101013; }
+.fv-key.fv-locked { border-style: dashed; opacity: 0.6; background: #0c0c0e; }
+.fv-key canvas { image-rendering: pixelated; flex: none; background: #17171a; border: 1px solid #2a2a2e; }
 .fv-key > div:nth-child(2) { flex: 1; min-width: 0; }
-.fv-key-name { font-family: ${FONT}; font-size: ${BIG}px; font-weight: normal; letter-spacing: 0; line-height: 1.1; }
-.fv-key-desc { font-size: ${SMALL}px; margin-top: 2px; line-height: 1.2; }
-.fv-tag { margin-left: auto; font-size: ${SMALL}px; font-weight: normal; letter-spacing: 0; line-height: 1; padding: 4px 8px; border: 1px solid #5a4630; white-space: nowrap; }
-.fv-tag.fv-got { background: #4b5a35; color: #e9e2c4; border-color: #2c3720; }
-.fv-docs { display: flex; flex-direction: column; gap: 12px; }
+.fv-key-name { font-family: ${FONT}; font-size: ${BIG}px; font-weight: normal; letter-spacing: 0.02em; line-height: 1.1; color: ${COLORS.bone}; }
+.fv-key-desc { font-size: ${SMALL}px; margin-top: 3px; line-height: 1.25; color: ${COLORS.boneDim}; }
+.fv-tag { margin-left: auto; font-size: ${SMALL}px; font-weight: normal; letter-spacing: 0.08em; line-height: 1; padding: 5px 9px; border: 1px solid #44444a; color: ${COLORS.boneDim}; white-space: nowrap; }
+.fv-tag.fv-got { background: ${COLORS.bone}; color: #0a0a0c; border-color: ${COLORS.bone}; }
+.fv-docs { display: flex; flex-direction: column; gap: 14px; }
 .fv-doclist { display: flex; flex-direction: row; flex-wrap: wrap; gap: 8px; }
-.fv-doc { text-align: left; font-family: ${FONT}; font-size: ${BIG}px; line-height: 1.1; color: ${INK}; background: rgba(255,248,225,0.25); border: 2px solid #5a4630; padding: 4px 12px; cursor: pointer; }
-.fv-doc.fv-active, .fv-doc:hover { background: rgba(255,248,225,0.6); }
-.fv-docview { min-width: 0; padding: 14px 20px; border: 2px solid #5a4630; background: rgba(255,248,225,0.3); }
-.fv-doc-title { font-family: ${FONT}; font-size: ${BIG}px; font-weight: normal; line-height: 1.1; margin-bottom: 2px; }
-.fv-doc-src { font-size: ${SMALL}px; line-height: 1.2; opacity: 0.75; margin-bottom: 12px; }
-.fv-doc-text { font-size: ${BIG}px; line-height: 1.3; white-space: pre-line; }
+.fv-doc { text-align: left; font-family: ${FONT}; font-size: ${SMALL + 2}px; line-height: 1.1; color: #8a8984; background: none; border: 1px solid #34343a; padding: 6px 12px; cursor: pointer; }
+.fv-doc.fv-active, .fv-doc:hover { color: ${COLORS.bone}; border-color: ${COLORS.bone}; }
+.fv-docview { min-width: 0; padding: 18px 24px; border: 0; background: #d9d4c3; color: ${INK}; box-shadow: 0 0 0 1px #000; }
+.fv-doc-title { font-family: ${FONT}; font-size: ${BIG}px; font-weight: normal; line-height: 1.1; margin-bottom: 3px; }
+.fv-doc-src { font-size: ${SMALL}px; line-height: 1.2; opacity: 0.7; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid rgba(29,27,23,0.35); }
+.fv-doc-text { font-size: ${BIG - 2}px; line-height: 1.35; white-space: pre-line; }
 .fv-doc-symbols { display: flex; gap: 20px; align-items: center; margin-top: 16px; }
 .fv-doc-symbols canvas { image-rendering: pixelated; }
 .fv-map { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
-.fv-map canvas { flex: none; border: 3px solid #4a3826; box-shadow: 0 0 0 1px #17110b; max-width: 100%; max-height: calc(min(92vh, 660px) - 150px); width: auto; height: auto; }
-.fv-legend { flex: 1; min-width: 200px; font-size: ${SMALL}px; line-height: 1.2; }
+.fv-map canvas { flex: none; border: 1px solid #3a3a3e; max-width: 100%; max-height: calc(min(92vh, 660px) - 150px); width: auto; height: auto; }
+.fv-legend { flex: 1; min-width: 200px; font-size: ${SMALL}px; line-height: 1.2; color: ${COLORS.boneDim}; }
 .fv-legend div { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
-.fv-swatch { width: 22px; height: 14px; flex: none; border: 1px solid ${INK}; }
-.fv-pointer { width: 0; height: 0; flex: none; margin: 0 4px 0 6px; border-left: 14px solid #7a2a22; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
-.fv-act { font-size: ${BIG}px; line-height: 1; padding: 8px 20px; margin: 10px 0; color: #efe2bd; background: linear-gradient(#5a3b2a, #43291c); border: 2px solid #2a1810; cursor: pointer; font-family: ${FONT}; letter-spacing: 0; font-weight: normal; }
-.fv-act:hover, .fv-act:focus-visible { background: linear-gradient(#6a4632, #52331f); outline: none; }
-.fv-note { margin-top: 12px; padding: 8px 14px; font-size: ${SMALL}px; line-height: 1.2; border: 2px solid #5a4630; background: rgba(255,248,225,0.35); min-height: 28px; }
-.fv-note.fv-ok { border-color: #3d5028; color: #22331a; }
-.fv-note.fv-err { border-color: #6b2a22; color: #5a1f19; }
-.fv-p { font-size: ${SMALL}px; line-height: 1.25; margin: 6px 0; }
-.fv-vol { display: flex; align-items: center; gap: 14px; padding: 8px 12px; margin-bottom: 10px; border: 2px solid #5a4630; background: rgba(255,248,225,0.22); }
-.fv-vol-name { font-family: ${FONT}; font-size: ${BIG}px; line-height: 1.1; width: 170px; flex: none; }
+.fv-swatch { width: 22px; height: 14px; flex: none; border: 1px solid #777; }
+.fv-pointer { width: 0; height: 0; flex: none; margin: 0 4px 0 6px; border-left: 14px solid #b04a3e; border-top: 8px solid transparent; border-bottom: 8px solid transparent; }
+.fv-act { font-size: ${BIG}px; line-height: 1; padding: 9px 22px; margin: 12px 0; color: ${COLORS.bone}; background: none; border: 1px solid ${COLORS.bone}; border-radius: 0; cursor: pointer; font-family: ${FONT}; letter-spacing: 0.03em; font-weight: normal; transition: background 120ms ease, color 120ms ease; }
+.fv-act:hover, .fv-act:focus-visible { background: ${COLORS.bone}; color: #0a0a0c; outline: none; }
+.fv-note { margin-top: 12px; padding: 9px 14px; font-size: ${SMALL}px; line-height: 1.25; border: 1px solid #34343a; background: #101013; min-height: 28px; color: ${COLORS.boneDim}; }
+.fv-note.fv-ok { border-color: #4a6a3a; color: #b3d0a3; }
+.fv-note.fv-err { border-color: #7a3a32; color: #e0a39b; }
+.fv-p { font-size: ${SMALL}px; line-height: 1.3; margin: 7px 0; color: #b6b4ac; }
+.fv-vol { display: flex; align-items: center; gap: 14px; padding: 8px 12px; margin-bottom: 10px; border: 1px solid #34343a; background: #101013; }
+.fv-vol-name { font-family: ${FONT}; font-size: ${BIG}px; line-height: 1.1; width: 170px; flex: none; color: ${COLORS.bone}; }
 .fv-pips { display: flex; gap: 8px; align-items: center; }
-.fv-pip { width: 34px; height: 34px; padding: 0; cursor: pointer; border: 2px solid #3a2b1d; background: rgba(43,32,19,0.12); }
-.fv-pip.fv-on { background: linear-gradient(#5a3b2a, #43291c); border-color: #2a1810; }
-.fv-pip:hover, .fv-pip:focus-visible { outline: 2px solid #7a2a22; }
-.fv-pip.fv-mute { width: 44px; font-family: ${FONT}; font-size: ${SMALL}px; line-height: 1; color: ${INK}; }
-@media (max-width: 720px) { .fv-frame { flex-direction: column; height: 96vh; } .fv-nav { width: auto; flex-direction: row; flex-wrap: wrap; padding: 8px; } .fv-title { display: none; } .fv-spacer { display: none; } .fv-map { flex-direction: column; } }
+.fv-pip { width: 34px; height: 34px; padding: 0; cursor: pointer; border: 1px solid #54545a; background: none; border-radius: 0; }
+.fv-pip.fv-on { background: ${COLORS.bone}; border-color: ${COLORS.bone}; }
+.fv-pip:hover, .fv-pip:focus-visible { outline: 1px solid ${COLORS.bone}; outline-offset: 2px; }
+.fv-pip.fv-mute { width: 52px; font-family: ${FONT}; font-size: ${SMALL}px; line-height: 1; color: ${COLORS.boneDim}; }
+.fv-pip.fv-mute.fv-on { color: #0a0a0c; }
+.fv-ctl { display: flex; gap: 22px; padding: 9px 0; border-bottom: 1px solid #1c1c20; font-size: ${SMALL + 2}px; line-height: 1.25; color: #b6b4ac; }
+.fv-ctl b { flex: none; width: 130px; font-weight: normal; letter-spacing: 0.05em; color: ${COLORS.bone}; }
+@media (max-width: 720px) { .fv-frame { flex-direction: column; height: 96vh; } .fv-nav { width: auto; flex-direction: row; flex-wrap: wrap; padding: 8px; } .fv-title { display: none; } .fv-spacer { display: none; } .fv-map { flex-direction: column; } .fv-btn { padding: 8px 12px; } }
 `;
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
@@ -110,7 +114,7 @@ export function createPauseMenu({ model, actions, drawMap, parent = document.bod
   const frame = el('div', 'fv-frame'); const nav = el('div', 'fv-nav'); const content = el('div', 'fv-content');
   nav.appendChild(el('div', 'fv-title', 'Pausa'));
   const buttons = {};
-  const tabList = model.audio ? [...TABS, ['so', 'So']] : TABS;   // Fase G: la pestanya «So» només hi és si el joc té àudio
+  const tabList = model.audio ? [...TABS.slice(0, 4), ['so', 'So'], ...TABS.slice(4)] : TABS;   // Fase G: la pestanya «So» només hi és si el joc té àudio (Fase K: després de Controls)
   for (const [id, text] of tabList) { const b = el('button', 'fv-btn', text); b.type = 'button'; b.dataset.tab = id; b.addEventListener('click', () => api.select(id)); nav.appendChild(b); buttons[id] = b; }
   nav.appendChild(el('div', 'fv-spacer'));
   const resumeBtn = el('button', 'fv-btn fv-resume', 'Tornar al joc'); resumeBtn.type = 'button'; resumeBtn.dataset.action = 'resume';
@@ -207,10 +211,16 @@ export function createPauseMenu({ model, actions, drawMap, parent = document.bod
     content.appendChild(el('p', 'fv-p', 'La música només apareix en moments especials i sempre queda per sota dels ambients.'));
   }
 
+  // Fase K: pantalla de controls (les mateixes línies que la portada: una sola font de text, `CONTROLS`).
+  function renderControls() {
+    header('Controls', 'Com es juga');
+    for (const [k, t] of CONTROLS) { const row = el('div', 'fv-ctl'); row.dataset.role = 'control'; row.appendChild(el('b', '', k)); row.appendChild(el('span', '', t)); content.appendChild(row); }
+  }
+
   function render() {
     content.textContent = '';
     for (const [id] of tabList) buttons[id].classList.toggle('fv-active', id === tab);
-    ({ inventari: renderInventory, documents: renderDocuments, mapa: renderMap, guardar: renderSave, carregar: renderLoad, so: renderSound })[tab]();
+    ({ inventari: renderInventory, documents: renderDocuments, mapa: renderMap, controls: renderControls, guardar: renderSave, carregar: renderLoad, so: renderSound })[tab]();
   }
 
   const api = {

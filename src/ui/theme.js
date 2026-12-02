@@ -1,22 +1,18 @@
 // =====================================================================
-// EL POBLE — TEMA VISUAL DE LA INTERFÍCIE: UNA SOLA TIPOGRAFIA (Fase D.6)
+// EL POBLE — TEMA VISUAL DE LA INTERFÍCIE (Fase K: dues tipografies)
 // =====================================================================
-// Pixel Monastery Script és l'ÚNICA font del joc (menús, inventari, documents, mapa, llegendes, avisos, missatges, botons, finestres i
-// pantalla inicial). Fitxer LOCAL (src/assets/fonts/PixelMonasteryScript.woff): cap servei extern. Llicència i crèdit: LLICENCIES.md.
-//
-// Regles d'ús (les vigila tools/test-fase-d4.js):
-//   · Una sola família, SENSE pila de reserva: no s'ha d'introduir cap altra tipografia com a substituta.
-//   · La font té una quadrícula de 30 px: 30 px és la mida nativa (píxels exactes); 24 px és el MÍNIM per a textos petits. A 15–20 px es veu empastifada.
-//   · No té «negreta» ni «cursiva»: `font-synthesis: none` impedeix que el navegador en fabriqui de falses.
-//   · Escriu els números com a XIFRES ROMANES (12 → XII) i el zero surt buit: vegeu `numeral()`/`formatSavedAt()` i `inventorySummary()`.
-//   · No té els signes « » — → ➤ ✕ …: es fan servir cometes rectes ("), el guionet (-) i símbols DIBUIXATS (CSS/canvas), mai caràcters de reserva.
-// Aquest mòdul no toca el DOM en importar-lo: només `installTheme()` hi afegeix la regla @font-face i la regla global de la tipografia.
+// · INTERIOR (menús, inventari, documents, mapa, avisos, indicacions): Pixelify Sans (pixel minimalista, amb dígits reals i accents catalans).
+// · PORTADA (només el títol «EL POBLE»): Anton (gruixuda i condensada).
+// Els fitxers són LOCALS a `public/fonts/` (cap servei extern; vegeu public/fonts/LLEGEIX-ME.txt). Si falten, el navegador fa servir la pila
+// de reserva (monoespaiada / sans condensada): el joc funciona igual, però sense l'aspecte previst.
+// `font-synthesis: none` impedeix negretes i cursives falses. La pila de reserva és INTENCIONADA (a la Fase D.6 no n'hi havia).
+// Aquest mòdul no toca el DOM en importar-lo: només `installTheme()` hi afegeix les regles @font-face i la regla global.
 // =====================================================================
+import { FONT_FILES } from '../world/artDirection.js';
 
-// `new URL('…', import.meta.url)` amb el camí LITERAL: és el que Vite reconeix per copiar l'asset a la compilació (i funciona també amb GitHub Pages).
-const URLS = {
-  pixel: new URL('../assets/fonts/PixelMonasteryScript.woff', import.meta.url).href,
-};
+// Base de les rutes: amb Vite és `base` ('/el-poble-2/' a GitHub Pages); a Node (tests) no hi ha `import.meta.env`.
+const BASE = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || './';
+const fontUrl = (f, ext) => `${BASE}fonts/${f.file}.${ext}`;
 
 // Títol «El Poble» com a IMATGE pixelada (renderitzada amb la font a la seva mida nativa de 30 px) i el seu «fantasma» vermell.
 // La pantalla inicial l'amplia sempre amb un factor ENTER (image-rendering: pixelated) perquè els píxels quedin nítids.
@@ -26,22 +22,25 @@ export const TITLE_IMAGE = {
   width: 85, height: 25,
 };
 
-export const FONT_FAMILY = 'Pixel Monastery Script';
-export const FONT_PIXEL = `'${FONT_FAMILY}'`;      // valor per a `font-family` (sense pila de reserva, a propòsit)
-export const PIXEL_GRID = 30;                      // mida nativa (px)
-export const TEXT_MIN = 24;                        // mida mínima admesa per a qualsevol text de la interfície (px)
+export const FONT_FAMILY = FONT_FILES.ui.family;            // 'Pixelify Sans'
+export const TITLE_FAMILY = FONT_FILES.title.family;        // 'Anton'
+export const FONT_PIXEL = `'${FONT_FAMILY}', 'Courier New', monospace`;                                  // interior
+export const FONT_TITLE = `'${TITLE_FAMILY}', Impact, 'Haettenschweiler', 'Arial Narrow', sans-serif`;   // només la portada
+export const PIXEL_GRID = 28;                      // mida base de la interfície (px)
+export const TEXT_MIN = 22;                        // mida mínima admesa per a qualsevol text de la interfície (px)
 
-// Fitxers de font (per als tests i per a la llicència): família, pes, estil i URL.
+// Fitxers de font (per als tests i per a la llicència): família, pes, estil i URL (woff2 amb reserva TTF).
 export const FONT_FACES = [
-  { family: FONT_FAMILY, weight: 400, style: 'normal', url: URLS.pixel },
+  { family: FONT_FAMILY, weight: FONT_FILES.ui.weight, style: 'normal', url: fontUrl(FONT_FILES.ui, 'woff2'), urlTtf: fontUrl(FONT_FILES.ui, 'ttf') },
+  { family: TITLE_FAMILY, weight: FONT_FILES.title.weight, style: 'normal', url: fontUrl(FONT_FILES.title, 'woff2'), urlTtf: fontUrl(FONT_FILES.title, 'ttf') },
 ];
 
-// Paleta comuna (fusta fosca, pergamí, os, vermell sec).
-export const COLORS = { bone: '#e8e0cc', boneDim: '#b9ad92', ink: '#2b2013', blood: '#7a2a22', night: '#05070d' };
+// Paleta comuna (negre, gris clar, blanc trencat, vermell sec només com a accent).
+export const COLORS = { bone: '#e4e1d8', boneDim: '#9b9a94', ink: '#1d1b17', blood: '#7a2a22', night: '#050507', panel: '#0a0a0c', line: '#2a2a2e' };
 
 // `font-display: block`: mentre la font carrega no es dibuixa cap text (així no es veu ni un instant una altra tipografia).
 export function fontFaceCSS() {
-  return FONT_FACES.map((f) => `@font-face { font-family: '${f.family}'; font-weight: ${f.weight}; font-style: ${f.style}; font-display: block; src: url('${f.url}') format('woff'); }`).join('\n')
+  return FONT_FACES.map((f) => `@font-face { font-family: '${f.family}'; font-weight: ${f.weight}; font-style: ${f.style}; font-display: block; src: url('${f.url}') format('woff2'), url('${f.urlTtf}') format('truetype'); }`).join('\n')
     + `\nhtml, body, button, input, select, textarea { font-family: ${FONT_PIXEL}; font-synthesis: none; }`;
 }
 
@@ -51,10 +50,13 @@ export function installTheme(doc = document) {
     const style = doc.createElement('style'); style.id = 'fv-fonts'; style.textContent = fontFaceCSS(); doc.head.appendChild(style);
   }
   if (!doc.fonts || typeof doc.fonts.load !== 'function') return Promise.resolve();
-  return doc.fonts.load(`400 ${PIXEL_GRID}px "${FONT_FAMILY}"`).then(() => undefined, () => undefined);
+  return Promise.all([
+    doc.fonts.load(`400 ${PIXEL_GRID}px "${FONT_FAMILY}"`), doc.fonts.load(`700 ${PIXEL_GRID}px "${FONT_FAMILY}"`),
+    doc.fonts.load(`400 100px "${TITLE_FAMILY}"`),
+  ]).then(() => undefined, () => undefined);
 }
 
-// Número com a text. La font el dibuixa en xifres romanes; el zero no té glif: s'escriu amb paraules («cap»).
+// Número com a text (Fase K: la font nova té dígits reals; la funció es conserva perquè el zero continua escrivint-se «cap» en frases com «Cap clau»).
 export const numeral = (n, zero = 'cap') => (n === 0 ? zero : String(n));
 
 // Fletxa «→» DIBUIXADA amb elements (la font no té aquest caràcter): una línia i un cap de triangle, del color del text.

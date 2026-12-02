@@ -1,94 +1,121 @@
 // =====================================================================
-// EL POBLE — PANTALLA INICIAL (Fase D.4; títol pixel art a la D.5)
+// EL POBLE — PORTADA (Fase K): negre, títol gran i tres opcions discretes
 // =====================================================================
-// Capa DOM per sobre del món 3D (que continua dibuixat a sota, de nit i amb boira: és el mateix poble del joc, a baix-polígon i pixel-art):
-//   · vinyeta fosca i dues barres negres de pantalla panoràmica (to cinematogràfic),
-//   · boira que es mou molt a poc a poc (2 capes amb `transform`, sense repintar res; s'atura amb «prefers-reduced-motion»),
-//   · el títol «El Poble» (Fase D.5): IMATGE pixelada feta amb la Pixel Monastery Script, ampliada amb factor enter (píxels nítids), color os amb un llum fred i un lleu doble vermell (inspirat en el to gràfic de l'horror
-//     cinematogràfic modern, sense copiar cap logotip ni tipografia concreta), una filera fina amb un rombe i el subtítol,
-//   · «Clica per començar» amb un parpelleig lent i els controls en petit.
-// És la MATEIXA capa `overlay` de main.js: main.js la mostra/amaga (display flex/none) segons el pointer lock. No té lògica de joc.
+// Fons negre pur, «EL POBLE» centrat (Anton, blanc trencat, desgast molt subtil), sense subtítol ni imatges. A sota: Nova partida, Continuar, Controls.
+//   · Selecció: ratolí (passar-hi per sobre i clic) o teclat (fletxes / W S, Intro; Esc torna enrere des de Controls).
+//   · Estats: seleccionada (clara, amb una barra fina), inactiva (gris) i desactivada (molt fosca: «Continuar» sense partida desada).
+//   · Transicions: aparició suau (fade) de la pantalla; sense animacions que enganxin ni parpelleigs. Respecta «prefers-reduced-motion».
+// És la MATEIXA capa `overlay` de main.js: main.js la mostra/amaga (display flex/none) segons el pointer lock. No té lògica de joc: delega a
+// `opts.onNew()`, `opts.onContinue() → { ok, message }` i `opts.hasSave() → bool` (main.js hi posa doLoad/readSave i requestLock).
 // =====================================================================
-import { FONT_PIXEL, PIXEL_GRID, TEXT_MIN, COLORS, TITLE_IMAGE } from './theme.js';
+import { FONT_PIXEL, FONT_TITLE, TEXT_MIN, PIXEL_GRID, COLORS, TITLE_IMAGE } from './theme.js';
+import { NO_SAVE_TEXT } from './menuModel.js';
 
 export const GAME_TITLE = 'El Poble';
-export const GAME_SUBTITLE = 'Un joc d\'exploració i misteri';
-export const START_TEXT = 'Clica per començar';
+export const TITLE_TEXT = 'EL POBLE';
+export const GAME_SUBTITLE = '';                       // Fase K: la portada no té subtítol
+export const START_TEXT = 'Nova partida';
 export const CONTROLS = [
   ['W A S D', 'moure\'s'],
   ['Ratolí', 'mirar al voltant'],
   ['E', 'interactuar (portes, calaixos, claus, reixa)'],
-  ['Esc', 'menú de pausa (inventari, documents, mapa, guardar i carregar)'],
+  ['Lloses', 'E per entrar i sortir; fletxes, WASD o ratolí per moure; R per reiniciar'],
+  ['Esc', 'menú de pausa (inventari, documents, mapa, controls, so, guardar i carregar)'],
 ];
+export const MENU_ITEMS = [['new', 'Nova partida'], ['continue', 'Continuar'], ['controls', 'Controls']];
+
+// Desgast molt subtil: petites taques negres sobre les lletres (soroll SVG; si el navegador no el dibuixa, el títol es veu net igualment).
+const WEAR = "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='420' height='260'><filter id='n' x='0' y='0' width='100%25' height='100%25'><feTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' seed='7' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  7 0 0 0 -4.5'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>\")";
 
 const CSS = `
 .fv-title-screen { position: fixed; inset: 0; z-index: 900; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden;
-  color: ${COLORS.bone}; font-family: ${FONT_PIXEL}; text-align: center; cursor: pointer; user-select: none;
-  background: radial-gradient(ellipse at 50% 46%, rgba(4,6,12,0.50) 0%, rgba(3,4,9,0.78) 58%, rgba(1,2,4,0.96) 100%); }
-.fv-ts-bar { position: absolute; left: 0; right: 0; height: 11%; background: #000; z-index: 3; }
-.fv-ts-bar.fv-top { top: 0; box-shadow: 0 6px 40px 10px #000; } .fv-ts-bar.fv-bottom { bottom: 0; box-shadow: 0 -6px 40px 10px #000; }
-.fv-ts-fog { position: absolute; left: -30%; width: 160%; z-index: 1; pointer-events: none; will-change: transform; }
-.fv-ts-fog.fv-f1 { top: 38%; height: 34%; background: radial-gradient(ellipse at 50% 50%, rgba(150,165,190,0.20), rgba(150,165,190,0) 68%); animation: fv-drift-a 64s ease-in-out infinite alternate; }
-.fv-ts-fog.fv-f2 { top: 52%; height: 40%; background: radial-gradient(ellipse at 50% 50%, rgba(120,135,160,0.16), rgba(120,135,160,0) 70%); animation: fv-drift-b 88s ease-in-out infinite alternate; }
-@keyframes fv-drift-a { from { transform: translateX(-9%); } to { transform: translateX(9%); } }
-@keyframes fv-drift-b { from { transform: translateX(8%); } to { transform: translateX(-8%); } }
-.fv-ts-body { position: relative; z-index: 2; display: flex; flex-direction: column; align-items: center; padding: 0 5vw; }
-.fv-ts-title { margin: 0; line-height: 0; font-weight: normal; }
-.fv-ts-logo { position: relative; margin: 0 auto; filter: drop-shadow(0 0 26px rgba(150,175,215,0.30)) drop-shadow(0 10px 22px rgba(0,0,0,0.9)); }
-.fv-ts-logo img { position: absolute; left: 0; top: 0; image-rendering: crisp-edges; image-rendering: pixelated; user-select: none; -webkit-user-drag: none; }
-.fv-ts-logo img.fv-ghost { opacity: 0.6; }
-.fv-ts-logo.fv-fallback { font-family: ${FONT_PIXEL}; color: ${COLORS.bone}; white-space: nowrap; line-height: 1; }
-.fv-ts-rule { display: flex; align-items: center; gap: 14px; width: min(62vw, 620px); margin: 18px 0 14px; }
-.fv-ts-rule i { flex: 1; height: 1px; background: linear-gradient(90deg, rgba(185,173,146,0), rgba(185,173,146,0.75), rgba(185,173,146,0)); }
-.fv-ts-rule b { width: 9px; height: 9px; transform: rotate(45deg); border: 1px solid #b9ad92; background: #7a2a22; flex: none; }
-.fv-ts-sub { margin: 0 0 4vh; font-size: clamp(${TEXT_MIN}px, 2.4vw, ${PIXEL_GRID}px); letter-spacing: 0.1em; color: ${COLORS.boneDim}; text-transform: uppercase; }
-.fv-ts-start { margin: 0 0 2.4vh; font-family: ${FONT_PIXEL}; font-size: ${PIXEL_GRID}px; letter-spacing: 0.12em; text-transform: uppercase; color: ${COLORS.bone}; animation: fv-blink 3.4s ease-in-out infinite; }
-@keyframes fv-blink { 0%, 100% { opacity: 0.35; } 50% { opacity: 1; } }
-.fv-ts-controls { font-size: ${TEXT_MIN}px; line-height: 1.25; color: ${COLORS.boneDim}; opacity: 0.9; }
-.fv-ts-controls b { font-family: ${FONT_PIXEL}; font-weight: normal; letter-spacing: 0.04em; color: ${COLORS.bone}; margin-right: 8px; }
-@media (prefers-reduced-motion: reduce) { .fv-ts-fog, .fv-ts-start { animation: none; } .fv-ts-start { opacity: 1; } }
-@media (max-height: 560px) { .fv-ts-controls { display: none; } .fv-ts-sub { margin-bottom: 2vh; } }
+  background: #000; color: ${COLORS.bone}; font-family: ${FONT_PIXEL}; font-synthesis: none; text-align: center; user-select: none; animation: fv-ts-in 700ms ease-out both; }
+@keyframes fv-ts-in { from { opacity: 0; } to { opacity: 1; } }
+.fv-ts-title { position: relative; margin: 0 0 clamp(28px, 7vh, 80px); padding: 0 0.05em; font-family: ${FONT_TITLE}; font-weight: 400; font-synthesis: none;
+  font-size: clamp(72px, 19vw, 300px); line-height: 1; letter-spacing: 0.06em; color: ${COLORS.bone}; text-transform: uppercase; }
+.fv-ts-title::after { content: ''; position: absolute; inset: 0; background-image: ${WEAR}; background-size: 420px 260px; pointer-events: none; }
+.fv-ts-menu { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 150px; }
+.fv-ts-item { position: relative; font-family: ${FONT_PIXEL}; font-size: ${TEXT_MIN + 2}px; letter-spacing: 0.14em; line-height: 1; padding: 8px 28px; margin: 0; border: 0; background: none;
+  color: ${COLORS.boneDim}; cursor: pointer; text-transform: uppercase; transition: color 140ms ease; font-synthesis: none; outline: none; }
+.fv-ts-item::before, .fv-ts-item::after { content: ''; position: absolute; top: 50%; width: 14px; height: 2px; margin-top: -1px; background: ${COLORS.bone}; opacity: 0; transition: opacity 140ms ease; }
+.fv-ts-item::before { left: 2px; } .fv-ts-item::after { right: 2px; }
+.fv-ts-item.fv-sel { color: ${COLORS.bone}; } .fv-ts-item.fv-sel::before, .fv-ts-item.fv-sel::after { opacity: 0.85; }
+.fv-ts-item.fv-off { color: #3d3d40; cursor: default; } .fv-ts-item.fv-off.fv-sel::before, .fv-ts-item.fv-off.fv-sel::after { opacity: 0.25; }
+.fv-ts-status { margin-top: 18px; min-height: ${TEXT_MIN}px; font-size: ${TEXT_MIN}px; line-height: 1; color: ${COLORS.boneDim}; letter-spacing: 0.06em; }
+.fv-ts-controls { display: flex; flex-direction: column; gap: 10px; align-items: stretch; text-align: left; max-width: min(86vw, 760px); }
+.fv-ts-controls div { display: flex; gap: 22px; font-size: ${TEXT_MIN}px; line-height: 1.25; color: ${COLORS.boneDim}; }
+.fv-ts-controls b { flex: none; width: 120px; font-weight: 400; color: ${COLORS.bone}; letter-spacing: 0.06em; }
+.fv-ts-back { margin-top: 12px; }
+@media (max-height: 520px) { .fv-ts-title { font-size: clamp(60px, 16vh, 140px); margin-bottom: 3vh; } .fv-ts-menu { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .fv-title-screen { animation: none; } .fv-ts-item, .fv-ts-item::before, .fv-ts-item::after { transition: none; } }
 `;
 
-// Factor enter d'ampliació de la imatge del títol (≥ 1): pur, es prova a tools/test-fase-d4.js.
+// Compatibilitat (Fase D.5): factor enter d'ampliació de l'antiga imatge del títol. Ja no s'usa a la portada; es conserva perquè és pura i està provada.
 export function titleScale(vw, vh) {
   const byW = (vw * 0.72) / TITLE_IMAGE.width; const byH = (vh * 0.30) / TITLE_IMAGE.height;
   return Math.max(1, Math.floor(Math.min(byW, byH, 14)));
 }
 
+// Lògica pura de la selecció (es prova a Node): següent índex activable en la direcció `dir` (+1/−1), saltant les opcions desactivades.
+export function nextEnabled(items, from, dir) {
+  const n = items.length; for (let k = 1; k <= n; k++) { const i = (((from + dir * k) % n) + n) % n; if (!items[i].disabled) return i; }
+  return from;
+}
+
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 
-// Crea la pantalla inicial dins de `parent` i en retorna l'element arrel (visible per defecte, display: flex).
-export function createTitleScreen(parent = document.body) {
+// Crea la portada dins de `parent` i en retorna l'element arrel (visible per defecte, display: flex).
+export function createTitleScreen(parent = document.body, opts = {}) {
+  const { onNew = () => {}, onContinue = () => ({ ok: false, message: NO_SAVE_TEXT }), hasSave = () => false } = opts;
   const style = document.createElement('style'); style.id = 'fv-title-css'; style.textContent = CSS; document.head.appendChild(style);
   const root = el('div', 'fv-title-screen'); root.setAttribute('role', 'dialog'); root.setAttribute('aria-label', GAME_TITLE);
-  root.appendChild(el('div', 'fv-ts-fog fv-f1')); root.appendChild(el('div', 'fv-ts-fog fv-f2'));
-  root.appendChild(el('div', 'fv-ts-bar fv-top')); root.appendChild(el('div', 'fv-ts-bar fv-bottom'));
-  const body = el('div', 'fv-ts-body');
-  const title = el('h1', 'fv-ts-title'); title.setAttribute('aria-label', GAME_TITLE);
-  const logo = el('div', 'fv-ts-logo'); title.appendChild(logo);
-  const ghost = document.createElement('img'); ghost.className = 'fv-ghost'; ghost.src = TITLE_IMAGE.ghostUrl; ghost.alt = ''; ghost.draggable = false;
-  const img = document.createElement('img'); img.src = TITLE_IMAGE.url; img.alt = GAME_TITLE; img.draggable = false;
-  logo.appendChild(ghost); logo.appendChild(img);
-  let k = 1;
-  const fit = () => { // factor ENTER que fa càpiguda la imatge (≈ 72 % de l'amplada o ≈ 30 % de l'alçada de la finestra)
-    k = titleScale(window.innerWidth, window.innerHeight);
-    logo.style.width = `${TITLE_IMAGE.width * k}px`; logo.style.height = `${TITLE_IMAGE.height * k}px`;
-    for (const i of [ghost, img]) { i.style.width = `${TITLE_IMAGE.width * k}px`; i.style.height = `${TITLE_IMAGE.height * k}px`; }
-    ghost.style.left = `${-k}px`; ghost.style.top = `${k}px`;   // doble vermell desplaçat un píxel del títol
-    if (logo.classList.contains('fv-fallback')) logo.style.fontSize = `${PIXEL_GRID * Math.max(1, Math.floor(k / 2))}px`;
+  const title = el('h1', 'fv-ts-title', TITLE_TEXT); title.setAttribute('aria-label', GAME_TITLE);
+  const menu = el('div', 'fv-ts-menu'); const status = el('div', 'fv-ts-status');
+  root.appendChild(title); root.appendChild(menu); root.appendChild(status);
+  parent.appendChild(root);
+
+  let view = 'menu'; let sel = 0; let items = []; const nodes = [];
+
+  function setStatus(text) { status.textContent = text || ''; }
+  function paint() { nodes.forEach((n, i) => { n.classList.toggle('fv-sel', i === sel); n.classList.toggle('fv-off', !!items[i].disabled); n.setAttribute('aria-disabled', String(!!items[i].disabled)); }); }
+  function build() {
+    menu.textContent = ''; nodes.length = 0; setStatus('');
+    if (view === 'menu') {
+      const saved = !!hasSave();
+      items = MENU_ITEMS.map(([id, text]) => ({ id, text, disabled: id === 'continue' && !saved }));
+      sel = items.findIndex((i) => i.id === (saved ? 'continue' : 'new'));
+    } else {
+      const list = el('div', 'fv-ts-controls');
+      for (const [k, t] of CONTROLS) { const row = el('div'); row.appendChild(el('b', '', k)); row.appendChild(el('span', '', t)); list.appendChild(row); }
+      menu.appendChild(list);
+      items = [{ id: 'back', text: 'Tornar', disabled: false }]; sel = 0;
+    }
+    items.forEach((it, i) => {
+      const b = el('button', `fv-ts-item${view === 'controls' ? ' fv-ts-back' : ''}`, it.text); b.type = 'button'; b.tabIndex = -1; b.dataset.id = it.id;
+      b.addEventListener('mouseenter', () => { sel = i; paint(); if (it.disabled) setStatus(NO_SAVE_TEXT); else setStatus(''); });
+      b.addEventListener('click', (e) => { e.stopPropagation(); activate(i); });
+      menu.appendChild(b); nodes.push(b);
+    });
+    paint();
+  }
+  function activate(i) {
+    const it = items[i]; if (!it) return;
+    if (it.disabled) { setStatus(NO_SAVE_TEXT); return; }
+    if (it.id === 'new') onNew();
+    else if (it.id === 'continue') { const r = onContinue() || { ok: false, message: '' }; if (!r.ok) setStatus(r.message || ''); }
+    else if (it.id === 'controls') { view = 'controls'; build(); }
+    else if (it.id === 'back') { view = 'menu'; build(); }
+  }
+  function visible() { return root.isConnected && root.style.display !== 'none'; }
+  const onKey = (e) => {
+    if (!visible() || e.repeat && e.code !== 'ArrowUp' && e.code !== 'ArrowDown') return;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') { sel = nextEnabled(items, sel, 1); paint(); setStatus(''); e.preventDefault(); }
+    else if (e.code === 'ArrowUp' || e.code === 'KeyW') { sel = nextEnabled(items, sel, -1); paint(); setStatus(''); e.preventDefault(); }
+    else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') { activate(sel); e.preventDefault(); }
+    else if ((e.code === 'Escape' || e.code === 'Backspace') && view === 'controls') { view = 'menu'; build(); e.preventDefault(); }
   };
-  img.addEventListener('error', () => { // si la imatge no carrega, el mateix títol amb la font (és el mateix glif, a mida entera de la quadrícula)
-    ghost.remove(); img.remove(); logo.classList.add('fv-fallback'); logo.style.height = 'auto'; logo.style.width = 'auto'; logo.textContent = GAME_TITLE; fit();
-  });
-  window.addEventListener('resize', fit); fit();
-  body.appendChild(title);
-  const rule = el('div', 'fv-ts-rule'); rule.appendChild(el('i')); rule.appendChild(el('b')); rule.appendChild(el('i')); body.appendChild(rule);
-  body.appendChild(el('p', 'fv-ts-sub', GAME_SUBTITLE));
-  body.appendChild(el('p', 'fv-ts-start', START_TEXT));
-  const controls = el('div', 'fv-ts-controls');
-  for (const [k, t] of CONTROLS) { const row = el('div'); row.appendChild(el('b', '', k)); row.appendChild(document.createTextNode(`- ${t}`)); controls.appendChild(row); }
-  body.appendChild(controls);
-  root.appendChild(body); parent.appendChild(root);
+  document.addEventListener('keydown', onKey);
+  root.fvTitle = { refresh: build, activate, get view() { return view; }, get selected() { return items[sel] && items[sel].id; }, items: () => items.slice(), dispose: () => document.removeEventListener('keydown', onKey) };
+  build();
   return root;
 }

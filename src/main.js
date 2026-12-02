@@ -8,8 +8,8 @@ import { createHouseDoor } from './player/houseDoors.js';
 import { createFloors, smoothHeight } from './player/floors.js';
 import { BUILDINGS, WALLS, PROPS, DOORS, FURNITURE, STAIRS, FLOORS, SECRET_DOOR, KEYS, CEM_WALLS, CEM_PROPS, CEM_AREA, CEM_GATE, CEM_GATE_MECH, D4_REMOVED_COLLIDERS, CRYPT, CRYPT_WALLS, CRYPT_PROPS, CRYPT_FLOORS } from './world/layout.js';
 import { createCryptAccess, undergroundView } from './player/crypt.js';
-import { installTheme, FONT_PIXEL, TEXT_MIN, PIXEL_GRID } from './ui/theme.js';
-import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js';
+import { installTheme, FONT_PIXEL, TEXT_MIN, PIXEL_GRID, COLORS } from './ui/theme.js';
+import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js'; import { LEGACY_WORLD, lightScale, tunedLights } from './world/artDirection.js';   // Fase K: direcció artística PS2 (?art=legacy)
 import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (porta amb KEY-C, trencaclosques de lloses, cambra i clau)
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
 import { createBelfry } from './player/belfry.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes)
@@ -54,7 +54,7 @@ renderer.setPixelRatio(1);
 document.body.style.margin = '0';
 document.body.style.overflow = 'hidden';
 document.body.style.background = '#000';
-document.body.appendChild(renderer.domElement);
+document.body.appendChild(renderer.domElement);   // Fase K: vinyeta CSS lleu (només amb la direcció nova)
 
 // -----------------------------------------------------
 // 3. ESCENA, BOIRA I ATMOSFERA NOCTURNA
@@ -65,7 +65,7 @@ const scene = new THREE.Scene();
 const SKY_ZENITH = 0x050a1a;            // Blau marí molt fosc (part alta del cel)
 const SKY_HORIZON = 0x142038;           // Blau fred una mica més clar (horitzó i boira)
 scene.background = new THREE.Color(SKY_HORIZON); // només és el color de reserva: el cel el tapa
-scene.fog = new THREE.Fog(SKY_HORIZON, 8, 60);   // Boira: comença a 8 m i és total a 60 m
+const ART = LEGACY_WORLD; const ART_SCALE = lightScale(ART); const TL = tunedLights(MAUSOLEUM, CRYPT, false); scene.fog = new THREE.Fog(SKY_HORIZON, ART.fog.near, ART.fog.far);   // Fase K: llum i boira (artDirection.js); abans 8 i 60 m
 
 // -----------------------------------------------------
 // 4. CÀMERA (els ulls del jugador)
@@ -85,11 +85,11 @@ camera.rotation.order = 'YXZ';
 // -----------------------------------------------------
 
 // Llum ambiental: permet veure el poble sense eliminar la nit.
-const hemiLight = new THREE.HemisphereLight(0x9aafd0, 0x303040, 1.5);
+const hemiLight = new THREE.HemisphereLight(ART.hemi.sky, ART.hemi.ground, ART.hemi.intensity);
 scene.add(hemiLight);
 
 // Llum de lluna: il·luminació freda i més intensa.
-const moonLight = new THREE.DirectionalLight(0xb5c9ff, 1.2);
+const moonLight = new THREE.DirectionalLight(ART.moon.color, ART.moon.intensity);
 moonLight.position.set(-20, 40, 10);
 scene.add(moonLight);
 
@@ -597,7 +597,7 @@ function mausoleumFrame(dt, seconds) {   // llum interior, sons i esdeveniments
   const px = camera.position.x; const pz = camera.position.z; const I = MAUSOLEUM.interior; const D = MAUSOLEUM.door;
   const inside = px > I.xMin - 0.2 && px < I.xMax + 0.2 && pz > I.zMin - 0.2 && pz < D.zMax + 0.2;
   const nearOpenDoor = mausoleum.isOpen() && Math.abs(px - 15) < 2.5 && pz > D.zMax - 0.1 && pz < D.zMax + 3;   // des de la porta oberta es veu la sala il·luminada
-  const wantLight = (inside || nearOpenDoor) && playerLevel === 0 ? MAUSOLEUM.light.intensity * (0.94 + 0.04 * Math.sin(seconds * 7.3) + 0.02 * Math.sin(seconds * 19.1)) : 0;
+  const wantLight = (inside || nearOpenDoor) && playerLevel === 0 ? TL.mau.intensity * (0.94 + 0.04 * Math.sin(seconds * 7.3) + 0.02 * Math.sin(seconds * 19.1)) : 0;
   mauLightT += (wantLight - mauLightT) * Math.min(1, 6 * dt);
   const inChamber = pz < MAUSOLEUM.chamber.zMax + 0.2 && inside; const tz = inChamber ? MAUSOLEUM.light.chamber.z : MAUSOLEUM.light.hall.z;
   mauLightZ += (tz - mauLightZ) * (1 - Math.exp(-3 * dt));
@@ -622,9 +622,9 @@ function belfryFrame(dt, seconds) {
     belVisual.setBellAngle(i, belfry.bellAngle(i) + belfry.bellTremble(i) * 0.05 * Math.sin(seconds * 41 + i * 2));
   }
   const L = BELFRY.light; const pl = belfryLightPlan(BELFRY, px, pz, feetY, belfry.isOpen());
-  const want = pl.on ? pl.intensity * (belfry.solved ? 1.35 : 1) * (0.95 + 0.05 * Math.sin(seconds * 5.1) + belfry.bellTremble(0) * 0.4) : 0;
+  const want = pl.on ? pl.intensity * TL.bel.i * (belfry.solved ? 1.35 : 1) * (0.95 + 0.05 * Math.sin(seconds * 5.1) + belfry.bellTremble(0) * 0.4) : 0;
   belLightT += (want - belLightT) * Math.min(1, 6 * dt);
-  belVisual.light.intensity = belLightT; belVisual.light.distance = pl.distance; belVisual.light.position.y = pl.y;
+  belVisual.light.intensity = belLightT; belVisual.light.distance = pl.distance * TL.bel.d; belVisual.light.position.y = pl.y;
   belVisual.light.color.setHex(belfry.solved ? 0xb9d2ff : L.color).lerp(belWarm.setHex(pl.warmColor), belfry.solved ? 0 : pl.k);
 }
 const cryptShown = { disc: [NaN, NaN, NaN], seal: -1, unlock: -1, lid: -1, key: null, sel: -2 };
@@ -645,7 +645,7 @@ function cryptFrame(dt, seconds) { // arbres d'accés, llum, visibilitat i sons 
   const view = undergroundView(feetY, px, pz, CRYPT);
   village.root.visible = view.villageVisible;
   cryptVisual.interior.visible = view.interiorVisible;
-  hemiLight.intensity = view.hemi; moonLight.intensity = view.moon;
+  hemiLight.intensity = view.hemi * (1 + (ART_SCALE.hemi - 1) * (1 - view.fogT)); moonLight.intensity = view.moon * (1 + (ART_SCALE.moon - 1) * (1 - view.fogT));   // Fase K: factor només a la superfície
   hemiLight.color.copy(baseHemiSky).lerp(deepHemiSky, view.fogT); hemiLight.groundColor.copy(baseHemiGround).lerp(deepHemiGround, view.fogT);
   scene.fog.near = baseFogNear + (view.fogNearDeep - baseFogNear) * view.fogT;
   scene.fog.far = baseFogFar + (view.fogFarDeep - baseFogFar) * view.fogT;
@@ -656,7 +656,7 @@ function cryptFrame(dt, seconds) { // arbres d'accés, llum, visibilitat i sons 
   const k = 1 - Math.exp(-3 * dt);
   cryptLightX += (best.x - cryptLightX) * k; cryptLightY += (best.y - cryptLightY) * k; cryptLightZ += (best.z - cryptLightZ) * k;
   cryptVisual.light.position.set(cryptLightX, cryptLightY, cryptLightZ);
-  const want = view.lightOn ? CRYPT.light.intensity * (0.93 + 0.04 * Math.sin(seconds * 9.1) + 0.03 * Math.sin(seconds * 23.7)) : 0;
+  const want = view.lightOn ? TL.crypt.intensity * (0.93 + 0.04 * Math.sin(seconds * 9.1) + 0.03 * Math.sin(seconds * 23.7)) : 0;
   cryptLightTarget += (want - cryptLightTarget) * Math.min(1, 6 * dt);
   cryptVisual.light.intensity = cryptLightTarget;
   for (const ev of gameplay.crypt.drainEvents()) if (CRYPT_SOUND[ev.type]) cryptSounds.play(CRYPT_SOUND[ev.type]);
@@ -670,7 +670,9 @@ const moveResult = createMoveResult(); // objecte reutilitzat cada fotograma (se
 // Fase D.4: pantalla inicial «EL POBLE» (src/ui/titleScreen.js); main.js només la mostra/amaga amb `overlay.style.display`.
 installTheme();
 document.title = GAME_TITLE;
-const overlay = createTitleScreen(document.body);
+const overlay = createTitleScreen(document.body, {   // Fase K: Nova partida / Continuar / Controls (`hasSave` no usa `storage`: es declara més avall)
+  hasSave: () => { try { return readSave(window.localStorage).status === 'ok'; } catch (e) { return false; } },
+  onNew: () => { audioEngine.unlock(); requestLock(); }, onContinue: () => { audioEngine.unlock(); const r = doLoad(); if (r.ok) requestLock(); return r; } });
 
 // Indicador de la porta (només visible a prop de la porta de l'església, amb el ratolí capturat).
 // pointer-events: none → no intercepta clics ni afecta el pointer lock.
@@ -678,8 +680,8 @@ const doorHint = document.createElement('div'); // indicació de la tecla E (nom
 doorHint.style.cssText = `
   position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%);
   padding: 6px 14px; display: none; pointer-events: none; user-select: none;
-  background: rgba(0, 0, 0, 0.45); color: #d8dcea; border-radius: 4px;
-  font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${PIXEL_GRID}px; line-height: 1.1; letter-spacing: 0;
+  background: rgba(5, 5, 7, 0.72); color: ${COLORS.bone}; border-radius: 0; border-bottom: 2px solid ${COLORS.line};
+  font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${PIXEL_GRID}px; line-height: 1.1; letter-spacing: 0.04em;
 `;
 document.body.appendChild(doorHint);
 // Missatges (examinar la porta, recollir una clau...) i inventari mínim. Tots amb pointer-events: none.
@@ -687,15 +689,15 @@ const messageBox = document.createElement('div');
 messageBox.style.cssText = `
   position: fixed; left: 50%; bottom: 20%; transform: translateX(-50%); max-width: min(78%, 900px);
   padding: 10px 18px; display: none; pointer-events: none; user-select: none; text-align: center;
-  background: rgba(0, 0, 0, 0.6); color: #e6dcc0; border-radius: 4px;
-  font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${PIXEL_GRID}px; line-height: 1.2;
+  background: rgba(5, 5, 7, 0.78); color: ${COLORS.bone}; border-radius: 0; border-left: 3px solid ${COLORS.boneDim};
+  font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${PIXEL_GRID}px; line-height: 1.25; letter-spacing: 0.02em;
 `;
 document.body.appendChild(messageBox);
 const inventoryBox = document.createElement('div');
 inventoryBox.style.cssText = `
   position: fixed; left: 16px; top: 16px; padding: 8px 12px; display: none; pointer-events: none; user-select: none;
-  background: rgba(0, 0, 0, 0.45); color: #d8dcea; border-radius: 4px;
-  font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${TEXT_MIN}px; line-height: 1.2; max-width: calc(100vw - 56px);
+  background: rgba(5, 5, 7, 0.72); color: ${COLORS.bone}; border-radius: 0; border-left: 3px solid ${COLORS.boneDim};
+  font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${TEXT_MIN}px; line-height: 1.25; letter-spacing: 0.02em; max-width: calc(100vw - 56px);
 `;
 document.body.appendChild(inventoryBox);
 
@@ -707,7 +709,6 @@ function requestLock() {
   const r = renderer.domElement.requestPointerLock();
   if (r && typeof r.catch === 'function') r.catch(() => { pause.onLockError(); pauseMenu.setHint('El navegador no ha deixat recuperar el ratolí. Torna a fer clic a "Tornar al joc".'); });
 }
-overlay.addEventListener('click', () => { audioEngine.unlock(); requestLock(); });
 
 // Aquest esdeveniment salta quan el ratolí es captura o s'allibera. ESC amb el ratolí capturat NOMÉS el desactiva (el navegador no
 // envia cap `keydown`): per això la pausa neix aquí (Fase D.3.1). Mentre hi ha pausa, el joc no avança (vegeu animate()).

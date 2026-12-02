@@ -1,0 +1,12 @@
+FONTS DE LA FASE K (cal posar-les aquí; el joc funciona sense elles però amb una font de reserva)
+
+Fitxers que el joc busca en aquesta carpeta (nom EXACTE):
+  Anton-Regular.woff2        (o Anton-Regular.ttf)          -> títol de la portada
+  PixelifySans-Regular.woff2 (o PixelifySans-Regular.ttf)   -> tota la interfície interior
+
+Com aconseguir-los (Google Fonts, llicència SIL Open Font License; comprova-ho a la pàgina de cada font):
+  1. fonts.google.com -> cerca "Anton" -> "Get font" -> "Download all". Dins el .zip hi ha Anton-Regular.ttf.
+  2. fonts.google.com -> cerca "Pixelify Sans" -> descarrega. Dins el .zip hi ha PixelifySans-VariableFont_wght.ttf:
+     copia'l aquí i canvia-li el nom a PixelifySans-Regular.ttf (és una font variable; el joc usa els pesos 400-700).
+  3. Copia els dos .ttf a aquesta carpeta (public/fonts/). Amb els .ttf n'hi ha prou; els .woff2 són opcionals i més lleugers.
+  4. Afegeix les llicències (OFL.txt de cada zip) a LLICENCIES.md.

@@ -10,8 +10,8 @@ export function createNoteView(def, parent = document.body) {
   box.style.cssText = `
     position: fixed; left: 50%; top: 38%; transform: translate(-50%, -50%); display: none;
     padding: 20px 28px 16px; width: max-content; max-width: min(600px, 92vw); box-sizing: border-box; text-align: center; pointer-events: none; user-select: none;
-    background: #cdbd96; color: #2b2013; border: 3px solid #5a4630; border-radius: 3px;
-    box-shadow: 0 0 40px rgba(0,0,0,0.7); font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${PIXEL_GRID}px; line-height: 1.25;
+    background: #d9d4c3; color: #1d1b17; border: 2px solid #1d1b17; border-radius: 0;   /* Fase K: paper sobri */
+    box-shadow: 0 0 40px rgba(0,0,0,0.7); font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${PIXEL_GRID}px; line-height: 1.3;
   `;
   const text = document.createElement('div');
   text.textContent = `"${def.clue.text.replace(/^[\u00ab"]|[\u00bb"]$/g, '')}"`;
@@ -45,7 +45,7 @@ export function createNoteView(def, parent = document.body) {
 
 // ---------------------------------------------------------------------
 // Fase I — LECTURA D'UN DOCUMENT DEL MÓN: paper segons el tipus (quadern, carta, nota, registre, còpia), amb data, text complet i, al registre,
-// una anotació al marge amb «una altra lletra». Capa DOM sense interacció (no afecta el pointer lock). Només Pixel Monastery Script.
+// una anotació al marge amb «una altra lletra». Capa DOM sense interacció (no afecta el pointer lock). Fase K: tipografia interior (Pixelify Sans).
 // `show(def)` amb el document obert (o null per amagar-lo). El text es mostra TAL COM ÉS (saltos de paràgraf inclosos).
 // ---------------------------------------------------------------------
 const PAPER = {
