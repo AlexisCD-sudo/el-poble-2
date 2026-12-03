@@ -80,7 +80,9 @@ import { NARRATIVE_DOCS } from './narrativeDocs.js';
 import { CHEST_LID } from './chestLid.js';   // Fase H
 import { MATERIALS_V2_ENABLED, REFINE, tuneLight } from './artDirection.js';   // Fase K: direcció artística PS2 (interruptor ?art=legacy)
 import { refineTexture } from './textureRefine.js';
-import { PAINTERS_V2, SIZES_V2, withCobbleAging, isIronTint } from './materialArt.js';   // Fase M: pintors nous de pedra, teulada, fusta, terra, metall i empedrat envellit
+import { FOREST_RING } from './forestRingData.js';
+import { KINDS, RING, treeParams, cellKey } from './forestRing.js';   // Fase N: anell de bosc al voltant del poble
+import { PAINTERS_V2, SIZES_V2, withCobbleAging, isIronTint, paintSheet, PAPER, PAPER_KEYS } from './materialArt.js';   // Fase M: pintors nous de pedra, teulada, fusta, terra, metall i empedrat envellit
 import { BELFRY, holeSector, deg, stairTotalDeg } from './belfryData.js';   // Fase F: campanar buit, escala de cargol i sala de les campanes   // Fase E: interior del mausoleu, tauler de lloses i cambra
 import { SYMBOL_BITMAPS } from './cryptSymbols.js';
 
@@ -702,6 +704,7 @@ function createTextures(enabled) {
   t.wood = v2 ? makeTexture(S2.wood, S2.wood, PAINTERS_V2.wood, 'wood') : makeTexture(32, 32, paintWood, 'wood');
   t.cobble = makeTexture(128, 128, v2 ? withCobbleAging(paintCobble) : paintCobble, 'cobble'); // 8 m per rajola (16 px/m)
   t.metal = v2 ? makeTexture(S2.metal, S2.metal, PAINTERS_V2.metal) : null;
+  for (const k of PAPER_KEYS) t['paper_' + k] = makeTexture(PAPER.kinds[k].w, PAPER.kinds[k].h, (px, w, h) => paintSheet(k, px, w, h));   // Fase N: papers i cartes (independents de ?art)
   t.ivy = makeTexture(32, 64, paintIvy);
   t.moss = makeTexture(32, 16, paintMoss);
   t.grass = makeTexture(16, 16, paintGrass);
@@ -771,6 +774,7 @@ function createMaterials(tex) {
     plain: lam({}),                               // pedra llisa, fusta fosca, vegetació…
     plainD: lam({ side: THREE.DoubleSide }),       // ferro i peces buides (dues cares)
     facade: lam({ map: tex.facade }),   // Fase M.1: cossos de paret de cases i església (gris llis, sense carreus); `stone` queda per a sòcols, cantoneres, murs i paviments
+    ...Object.fromEntries(PAPER_KEYS.map((k) => ['paper_' + k, lam({ map: tex['paper_' + k], alphaTest: 0.5, side: THREE.DoubleSide })])),   // Fase N: papers i cartes (l'alfa de la textura talla cantonades i vores)
     metal: lam({ map: tex.metal, side: THREE.DoubleSide }),   // Fase M: ferro amb òxid/picat (el Builder hi redirigeix els tints de ferro de 'plainD'; sense textura = plainD)
     glass: lam({}),                                // vidres de finestra: sempre foscos
     // Vidre de les finestres reals (Fase C): translúcid (12 %), sense escriure profunditat: es veu l'exterior a través seu.
@@ -2277,6 +2281,43 @@ function buildForest(mats, parent) {
   return g;
 }
 
+
+// ---------------------------------------------------------------------
+// ANELL DE BOSC (Fase N): ~900 arbres (posicions FIXES a forestRingData.js, generades i comprovades contra les col·lisions) que envolten tot el poble.
+// Mateix estil que buildForest: pins foscos amb tronc d'escorça, arbres morts i mates; 3 nivells de detall segons la distància (la boira s'acaba els últims).
+// Grup FORA de `root` (com la cripta): no compta a stats.triangles del poble. Sense col·lisions: tot és fora de l'espai transitable. Malles fusionades per cel·la de 36 m
+// (frustum culling): només es dibuixen les cel·les que cauen dins la vista.
+// ---------------------------------------------------------------------
+function buildForestRing(mats, parent) {
+  const group = makeGroup('ForestRing', 'FOREST-RING'); const cells = new Map();
+  FOREST_RING.trees.forEach(([x, z, kind, v], i) => {
+    const key = cellKey(x, z);
+    if (!cells.has(key)) { const g = makeGroup(`Ring-${key}`, `FR-${key}`); cells.set(key, { g, b: new Builder(g, mats, FOREST_RING.seed + cells.size * 31) }); group.add(g); }
+    const b = cells.get(key).b; const rnd = b.rnd; const tint = (k) => jit(k, 0.18, rnd); const P = treeParams(kind, v);
+    if (kind === KINDS.PINE) {
+      b.add('bark', new THREE.CylinderGeometry(P.trunkR * 0.7, P.trunkR, P.h * 0.55, 6), x, P.h * 0.275, z, { tint: tint(0x6a5a50) });
+      for (let k = 0; k < P.cones; k++) { const f = k / (P.cones - 1); const rad = (1.9 - f * 1.3) * (P.h / 9) * (0.85 + rnd() * 0.15);
+        b.add('pine', new THREE.ConeGeometry(rad, (P.h * 0.34) * (1 - f * 0.25), 7), x + (rnd() - 0.5) * 0.15, P.h * 0.28 + f * P.h * 0.55, z + (rnd() - 0.5) * 0.15, { tint: tint(0x6a7a72), rotY: rnd() * 6 }); }
+    } else if (kind === KINDS.PINE_MID) {
+      b.add('bark', new THREE.CylinderGeometry(P.trunkR * 0.6, P.trunkR, P.h * 0.5, 5), x, P.h * 0.25, z, { tint: tint(0x5a4a40) });
+      b.add('pine', new THREE.ConeGeometry(P.crownR * (0.9 + rnd() * 0.1), P.h * 0.5, 6), x, P.h * 0.42, z, { tint: tint(0x5f6f68), rotY: rnd() * 6 });
+      b.add('pine', new THREE.ConeGeometry(P.crownR * 0.6, P.h * 0.42, 6), x, P.h * 0.74, z, { tint: tint(0x5f6f68), rotY: rnd() * 6 });
+    } else if (kind === KINDS.CONE_FAR) {
+      b.add('pine', new THREE.ConeGeometry(P.crownR * (0.9 + rnd() * 0.1), P.h * 0.95, 5), x, P.h * 0.52, z, { tint: tint(0x56665e), rotY: rnd() * 6 });
+    } else if (kind === KINDS.DEAD) {
+      addLimb(b, 'bark', [x, 0, z], [x + (rnd() - 0.5) * 0.4, P.h, z + (rnd() - 0.5) * 0.4], P.trunkR, P.trunkR * 0.4, 6, tint(0x4a4038));
+      for (let k = 0; k < P.branches; k++) { const y0 = P.h * (0.35 + 0.6 * (k / P.branches)); const a = rnd() * Math.PI * 2; const L = 1.0 + rnd() * 1.0;   // L ≤ 2 m: dins del radi de copa (2,3 m) que garanteix les regles de col·lisió
+        addLimb(b, 'bark', [x, y0, z], [x + Math.cos(a) * L, y0 + L * (0.4 + rnd() * 0.5), z + Math.sin(a) * L], P.trunkR * 0.45, P.trunkR * 0.12, 5, tint(0x4a4038)); }
+    } else {
+      b.add('pine', new THREE.ConeGeometry(P.crownR, P.h, 6), x, P.h / 2, z, { tint: tint(0x55655e) });
+    }
+  });
+  for (const { b } of cells.values()) b.finish();
+  parent.add(group); group.updateMatrixWorld(true);
+  let meshes = 0; let triangles = 0;
+  group.traverse((o) => { o.matrixAutoUpdate = false; if (o.isMesh) { meshes += 1; const g = o.geometry; triangles += g.index ? g.index.count / 3 : g.getAttribute('position').count / 3; } });
+  return { group, stats: { trees: FOREST_RING.trees.length, cells: cells.size, meshes, triangles: Math.round(triangles) }, dispose() { group.removeFromParent(); group.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); } };
+}
 
 // ---------------------------------------------------------------------
 // TERANYINES (Fase C.2): una sola malla fusionada per a totes (COBWEBS de layout.js). Decals plans enganxats a parets, sostre i mobles.
@@ -5272,7 +5313,7 @@ function inkLines(b, n, w, d0, step, y, ink = 0x2a2418, x0 = 0) {
   }
 }
 
-function narrativePaper(b, d) {
+function narrativePaperPlain(b, d) {   // versió de la Fase I (colors plans): només si no hi ha textures (proves a Node)
   const P = d.place; b.setFrame({ x: P.x, y: P.y, z: P.z, rotY: P.rotY });
   const slab = (w, h, dp, x, y, z, tint) => b.add('plain', new THREE.BoxGeometry(w, h, dp), x, y + h / 2, z, { tint });
   if (d.kind === 'notebook') {            // quadern de feina obert (petit: cap a la tauleta de 0,40 × 0,30), tapes fosques i un llapis
@@ -5299,6 +5340,35 @@ function narrativePaper(b, d) {
   } else {                                // carta de l'alcalde: full gran amb un segell de cera vermella i un sobre al darrere
     slab(0.24, 0.006, 0.17, 0.04, 0, -0.12, 0xcfc3a2); slab(0.24, 0.004, 0.32, 0, 0.006, 0.02, 0xe8dfc4);
     inkLines(b, 10, 0.19, -0.1, 0.026, 0.0105, 0x2b2013);
+    b.add('plain', new THREE.CylinderGeometry(0.024, 0.026, 0.006, 8), 0.06, 0.013, 0.12, { tint: 0x7a2a22 });
+  }
+  b.setFrame(null);
+}
+
+// Fase N: papers amb textura pròpia (paper vell, lletra il·legible, plecs, dibuixos, cantonades i vores irregulars per alfa). Mateixes mides i posicions que la Fase I.
+function narrativePaper(b, d) {
+  if (!(b.mats.paper_note && b.mats.paper_note.map)) return narrativePaperPlain(b, d);
+  const P = d.place; b.setFrame({ x: P.x, y: P.y, z: P.z, rotY: P.rotY });
+  const sheet = (key, w, dp, x, y, z, th, rotY = 0) => b.add(key, new THREE.BoxGeometry(w, th, dp), x, y + th / 2, z, { tint: 0xffffff, rotY });
+  const slab = (w, h, dp, x, y, z, tint) => b.add('plain', new THREE.BoxGeometry(w, h, dp), x, y + h / 2, z, { tint });
+  if (d.kind === 'notebook') {            // quadern de feina obert: tapes fosques, dues pàgines (dibuix de l'escala + notes) i un llapis
+    slab(0.34, 0.018, 0.24, 0, 0, 0, 0x2f2a22);
+    sheet('paper_page', 0.15, 0.21, -0.08, 0.018, 0, 0.012); sheet('paper_page', 0.15, 0.21, 0.08, 0.018, 0, 0.012);
+    b.add('plain', new THREE.CylinderGeometry(0.006, 0.006, 0.12, 5).rotateZ(Math.PI / 2), 0.02, 0.036, 0.07, { tint: 0x8a6a30, rotY: 0.5 });
+  } else if (d.kind === 'letter') {       // sobre obert i la carta que en sobresurt
+    sheet('paper_envelope', 0.21, 0.15, -0.1, 0, -0.06, 0.007, -0.08); sheet('paper_letter', 0.2, 0.27, 0.06, 0.007, 0.03, 0.004, 0.03);
+  } else if (d.kind === 'note') {         // full doblegat i desplegat: nota breu
+    sheet('paper_note', 0.2, 0.27, 0, 0, 0, 0.004, 0.02);
+  } else if (d.kind === 'register') {     // llibre de registre: tapes de tela, pàgines reglades, columnes vermelles i una anotació al marge en una altra tinta
+    slab(0.5, 0.02, 0.26, 0, 0, 0, 0x2c3a2e);
+    sheet('paper_register', 0.23, 0.24, -0.122, 0.02, 0, 0.012); sheet('paper_register', 0.23, 0.24, 0.122, 0.02, 0, 0.012);
+    for (const x of [-0.18, -0.07, 0.07, 0.18]) b.add('plainD', new THREE.BoxGeometry(0.0025, 0.0015, 0.22), x, 0.0325, 0, { tint: 0x7a2a22 });
+    b.add('plainD', new THREE.BoxGeometry(0.07, 0.0015, 0.006), 0.19, 0.0335, 0.05, { tint: 0x2a3a66, rotY: 0.5 });
+    b.add('plainD', new THREE.BoxGeometry(0.07, 0.0015, 0.006), 0.19, 0.0335, 0.08, { tint: 0x2a3a66, rotY: 0.45 });
+  } else if (d.kind === 'copy') {         // còpia en paper solt, escrita de pressa
+    sheet('paper_copy', 0.18, 0.24, 0, 0, 0, 0.004, -0.04);
+  } else {                                // carta de l'alcalde: full gran amb orla, un segell de cera vermella i un sobre al darrere
+    sheet('paper_mayorEnv', 0.24, 0.17, 0.04, 0, -0.12, 0.006, 0.05); sheet('paper_mayor', 0.24, 0.32, 0, 0.006, 0.02, 0.004, -0.02);
     b.add('plain', new THREE.CylinderGeometry(0.024, 0.026, 0.006, 8), 0.06, 0.013, 0.12, { tint: 0x7a2a22 });
   }
   b.setFrame(null);
@@ -5372,6 +5442,7 @@ export function buildVillage(scene, options = {}) {
   scene.add(root);
   const mausoleum = opts.cemetery ? buildMausoleumMechanism(mats, scene) : null; // Fase E: FORA de `root` (grup propi, com la cripta): no compta al poble ni al cementiri
   const belfry = opts.belfry !== false ? buildBelfryInterior(mats, scene) : null; // Fase F: interior del campanar, FORA de `root` (no compta a stats.triangles del poble)
+  const forestRing = buildForestRing(mats, scene);                                  // Fase N: bosc al voltant del poble, FORA de `root`
   const narrative = buildNarrativeProps(mats, scene);                              // Fase I: papers i suports nous, FORA de `root` (no compta a stats.triangles)
   const crypt = opts.cemetery && opts.crypt !== false ? buildCrypt(mats, scene) : null; // Fase D.3: FORA de `root` (no compta a stats.triangles)
 
@@ -5396,13 +5467,14 @@ export function buildVillage(scene, options = {}) {
     cemetery: { meshes: cemMeshes, triangles: Math.round(cemTriangles) }, // Fase D.2 (inclosos al total)
     crypt: crypt ? crypt.stats : null,                                      // Fase D.3 (NO inclosos al total: grup propi)
     belfry: belfry ? belfry.stats : null,                                   // Fase F (NO inclosos al total: grup propi)
+    forestRing: forestRing.stats,                                            // Fase N (NO inclòs al total: grup propi)
   };
 
   function dispose() {
     if (crypt) crypt.dispose();
     if (belfry) belfry.dispose();
     if (mausoleum) { mausoleum.group.removeFromParent(); mausoleum.dispose(); }
-    narrative.dispose();
+    narrative.dispose(); forestRing.dispose();
     root.removeFromParent();
     root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     Object.values(mats).forEach((m) => m.dispose());

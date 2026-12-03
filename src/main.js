@@ -9,7 +9,7 @@ import { createFloors, smoothHeight } from './player/floors.js';
 import { BUILDINGS, WALLS, PROPS, DOORS, FURNITURE, STAIRS, FLOORS, SECRET_DOOR, KEYS, CEM_WALLS, CEM_PROPS, CEM_AREA, CEM_GATE, CEM_GATE_MECH, D4_REMOVED_COLLIDERS, CRYPT, CRYPT_WALLS, CRYPT_PROPS, CRYPT_FLOORS } from './world/layout.js';
 import { createCryptAccess, undergroundView } from './player/crypt.js';
 import { installTheme, FONT_PIXEL, TEXT_MIN, PIXEL_GRID, COLORS } from './ui/theme.js';
-import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js'; import { LEGACY_WORLD, lightScale, tunedLights } from './world/artDirection.js';   // Fase K: direcció artística PS2 (?art=legacy)
+import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js'; import { LEGACY_WORLD, lightScale, tunedLights } from './world/artDirection.js'; import { createFlashlight } from './player/flashlight.js';   // Fase N: llanterna.   // Fase K: direcció artística PS2 (?art=legacy)
 import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (porta amb KEY-C, trencaclosques de lloses, cambra i clau)
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
 import { createBelfry } from './player/belfry.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes)
@@ -396,7 +396,7 @@ scene.add(ground);
 
 // Poble greybox (edificis, murs, font, arbre, atrezzo i fanals), construït
 // a partir de les dades de src/world/layout.js.
-const village = buildVillage(scene);
+const village = buildVillage(scene); const flashlight = createFlashlight(scene, camera);   // Fase N: llanterna del jugador (+ espatller de llum als materials)
 
 // Col·lidors: es construeixen UNA sola vegada a partir del mateix layout.
 // FURNITURE: bancs, altar i mobles (Fase B); STAIRS: escala de la casa C (Fase C); CEM_WALLS / CEM_PROPS: cementiri, inaccessible (Fase D.2)
@@ -992,7 +992,7 @@ function animate() {
     audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' });
     sky.update(gdt, camera, gameTime); // el cel segueix la càmera (després de moure-la)
   }
-  renderer.render(scene, camera);
+  flashlight.update(); renderer.render(scene, camera);   // Fase N: el feix segueix la càmera d'aquest fotograma
 }
 
 animate();

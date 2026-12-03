@@ -243,6 +243,83 @@ export function withCobbleAging(paint) {
   };
 }
 
+// ---------------------------------------------------------------------
+// PAPERS I CARTES DEL MÓN (Fase N): paper vell, groguenc i irregular amb la lletra manuscrita IL·LEGIBLE (no és text), plecs, taques i dibuixos genèrics.
+// Cada full és una caixa fina: la textura s'estén per la cara de dalt (u = +X, v cap a −Z, el «dalt» de la imatge és el costat −Z, com la lectura). L'alfa dona
+// les cantonades tallades i les vores esquinçades (el material usa alphaTest). NO s'hi dibuixa cap text llegible ni cap símbol de les pistes/puzles.
+// ---------------------------------------------------------------------
+export const PAPER = {
+  ink: [0x2a2418, 0x2b2013, 0x32281b, 0x261f16],
+  brown: 0x8a6a3a, fox: 0xa68850, stain: 0x9c7a46, red: 0x7a2a22,
+  // w × h = píxels de la textura; base = color del paper (més groguenc que abans, la mateixa lluminositat aproximada); la resta, vegeu paintSheet.
+  kinds: {
+    note:      { w: 64, h: 88, base: 0xe2d4ac, lines: 11, top: 18, folds: 'h2', seed: 3101, head: 'cross', foot: 'tally' },
+    letter:    { w: 64, h: 88, base: 0xe4d6af, lines: 12, top: 12, folds: 'h3', seed: 3102, head: 'date', foot: 'flower' },
+    envelope:  { w: 64, h: 44, base: 0xc4b28b, seed: 3103, env: true, addr: true },
+    copy:      { w: 56, h: 76, base: 0xd7caa6, lines: 7, top: 30, folds: 'h2', seed: 3104, head: 'arch', hasty: true },
+    mayor:     { w: 72, h: 96, base: 0xe6d8b1, lines: 13, top: 20, folds: 'h3', seed: 3105, head: 'crest', foot: 'signature', border: true },
+    mayorEnv:  { w: 72, h: 50, base: 0xc9b98f, seed: 3106, env: true, addr: true },
+    page:      { w: 48, h: 68, base: 0xd8caa4, lines: 7, top: 34, seed: 3107, head: 'stair', ruled: false },
+    register:  { w: 56, h: 60, base: 0xd3c7a1, seed: 3108, ledger: true },
+  },
+};
+
+export function paintSheet(kind, px, w, h) {
+  const K = PAPER.kinds[kind]; const r = rng(K.seed); const buf = new Int32Array(w * h); const alpha = new Uint8Array(w * h).fill(255);
+  const nBlot = makeNoise(K.seed, 3, 7); const nMott = makeNoise(K.seed + 1, 8, 16); const nEdge = makeNoise(K.seed + 2, 12, 24);
+  const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? -1 : y * w + x);
+  const put = (x, y, c, t = 1) => { const i = at(Math.round(x), Math.round(y)); if (i >= 0) buf[i] = mix(buf[i], c, t); };
+  // 1) paper: tons grans i mosquejat fi + fibres
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) buf[y * w + x] = shade(K.base, 0.94 + nBlot(x, y, w, h) * 0.1 + (nMott(x, y, w, h) - 0.5) * 0.05 + (r() - 0.5) * 0.025);
+  for (let i = 0; i < w * h / 55; i++) { const x = r() * w; const y = r() * h; const l = 2 + Math.floor(r() * 5); const f = r() < 0.5 ? 0.95 : 1.04; for (let k = 0; k < l; k++) { const j = at(Math.round(x + k), Math.round(y + k * 0.25)); if (j >= 0) buf[j] = shade(buf[j], f); } }
+  // 2) envelliment: vores fosques i irregulars, taques de rovell (foxing) i una taca d'humitat
+  const edgeW = 2.5 + w / 40;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const d = Math.min(x, y, w - 1 - x, h - 1 - y); const e = edgeW * (0.5 + nEdge(x, y, w, h));
+    if (d < e) { const t = 1 - d / e; buf[y * w + x] = mix(shade(buf[y * w + x], 1 - 0.16 * t), PAPER.brown, 0.22 * t); }
+  }
+  for (let i = 0; i < 4 + Math.floor(w / 12); i++) { const x = r() * w; const y = r() * h; const rad = 0.8 + r() * 1.3; for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (a * a + b * b <= rad * rad) put(x + a, y + b, PAPER.fox, 0.5); }
+  { const cx = r() * w; const cy = r() * h; const R = 6 + r() * 7; for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const dd = Math.hypot(x - cx, y - cy); if (dd < R) { const ring = dd > R - 1.6 ? 0.3 : 0.11; buf[y * w + x] = mix(buf[y * w + x], PAPER.stain, ring * (0.6 + 0.4 * nMott(x, y, w, h))); } } }
+  // 3) plecs (clars i ombra) i vores esquinçades als extrems dels plecs
+  const foldYs = K.folds === 'h3' ? [Math.round(h / 3), Math.round(h * 2 / 3)] : K.folds === 'h2' ? [Math.round(h / 2)] : [];
+  for (const fy of foldYs) for (let x = 0; x < w; x++) { const j = fy + (x % 9 === 0 ? 1 : 0); buf[at(x, j)] = shade(buf[at(x, j)], 0.86); buf[at(x, j + 1)] = shade(buf[at(x, j + 1)], 1.05); }
+  // 4) contingut
+  const ink = pick(PAPER.ink, r); const x0 = Math.round(w * 0.12); const x1 = Math.round(w * 0.88);
+  const hand = (xa, xb, y0, count, step) => {   // línies de lletra manuscrita IL·LEGIBLE: «paraules» de 2–7 px amb ondulació, ascendents ocasionals i última línia curta
+    for (let i = 0; i < count; i++) {
+      const y = y0 + i * step; const len = (xb - xa) * (i === count - 1 ? 0.4 : 0.78 + r() * 0.22); let x = xa + (i === 0 ? 4 : 0); const tilt = K.hasty ? (r() - 0.3) * 0.12 : 0;
+      while (x < xa + len) { const wl = 2 + Math.floor(r() * 6); for (let k = 0; k < wl; k++) { const yy = y + Math.round(Math.sin((x + k) * 0.8 + i) * 0.5 + (r() - 0.5) * 0.9 + (x - xa) * tilt); put(x + k, yy, ink, 0.82); if (r() < 0.22) put(x + k, yy - 1, ink, 0.6); } x += wl + 1 + (r() < 0.3 ? 1 : 0); }
+    }
+  };
+  if (K.lines) {
+    const step = Math.max(4, Math.floor((h - K.top - 10) / K.lines)); hand(x0, x1, K.top, K.lines, step);
+    if (K.head === 'cross') { const cx = Math.round(w / 2); for (let k = -5; k <= 5; k++) put(cx, 8 + k, ink, 0.9); for (let k = -3; k <= 3; k++) put(cx + k, 7, ink, 0.9); }
+    if (K.head === 'date') { for (let k = 0; k < 14; k++) put(x1 - 14 + k, 8 + (k % 5 === 0 ? 0 : 0), ink, 0.7); hand(x1 - 22, x1, 6, 1, 4); }
+    if (K.head === 'arch') { const cx = w / 2; for (let a = 0; a <= 180; a += 6) { const t = a * Math.PI / 180; put(cx + Math.cos(t) * 11, 20 - Math.sin(t) * 11, ink, 0.85); put(cx + Math.cos(t) * 8, 20 - Math.sin(t) * 8, ink, 0.6); } for (let k = 0; k < 10; k++) { put(cx - 11, 20 + k, ink, 0.8); put(cx + 11, 20 + k, ink, 0.8); put(cx - 8, 20 + k, ink, 0.5); put(cx + 8, 20 + k, ink, 0.5); } for (let k = -11; k <= 11; k += 2) put(cx + k, 30, ink, 0.6); }
+    if (K.head === 'crest') { const cx = Math.round(w / 2); for (let a = 0; a < 24; a++) { const t = a * Math.PI / 12; put(cx + Math.cos(t) * 6, 10 + Math.sin(t) * 6, ink, 0.8); } for (let k = -9; k <= 9; k++) { put(cx + k, 18, ink, 0.7); put(cx + k, 19, ink, 0.45); } for (let k = -2; k <= 2; k++) put(cx + k, 10, ink, 0.9); for (let k = -3; k <= 3; k++) put(cx, 10 + k, ink, 0.9); }
+    if (K.head === 'stair') { const cx = w / 2; for (let i = 0; i < 8; i++) { const a = i * 0.9; for (let t = 0; t < 12; t++) put(cx + Math.cos(a + t * 0.5) * (3 + i), 12 + i * 3 + Math.sin(a + t * 0.5) * 1.4, ink, 0.7); } }
+    if (K.foot === 'tally') for (let g = 0; g < 3; g++) { for (let k = 0; k < 4; k++) for (let yy = 0; yy < 5; yy++) put(x0 + g * 9 + k * 2, h - 14 + yy, ink, 0.8); for (let k = 0; k < 8; k++) put(x0 + g * 9 + k * 0.9, h - 12 + k * 0.4 - 1, ink, 0.8); }
+    if (K.foot === 'flower') { const cx = x1 - 8; const cy = h - 14; for (let k = 0; k < 9; k++) put(cx, cy + k / 2 + 1, ink, 0.7); for (let a = 0; a < 5; a++) { const t = a * Math.PI * 2 / 5; for (let k = 1; k < 4; k++) put(cx + Math.cos(t) * k, cy + Math.sin(t) * k, ink, 0.75); } put(cx, cy, PAPER.red, 0.9); }
+    if (K.foot === 'signature') { let sx = x1 - 26; const sy = h - 12; for (let k = 0; k < 26; k++) { put(sx + k, sy + Math.round(Math.sin(k * 0.9) * 2 - k * 0.04), ink, 0.9); if (k % 5 === 0) put(sx + k, sy - 3, ink, 0.8); } for (let k = 0; k < 20; k++) put(sx + 2 + k, sy + 4 - k * 0.04, ink, 0.55); }
+    if (K.border) for (let k = 4; k < w - 4; k++) { put(k, 4, ink, 0.4); put(k, h - 5, ink, 0.4); } if (K.border) for (let k = 4; k < h - 4; k++) { put(4, k, ink, 0.4); put(w - 5, k, ink, 0.4); }
+  }
+  if (K.ledger) {   // llibre de registre: línies horitzontals de taula + anotacions curtes a les cel·les (les columnes vermelles són caixes 3D a part)
+    for (let y = 8; y < h - 6; y += 6) for (let x = 3; x < w - 3; x++) put(x, y, ink, 0.32);
+    for (let row = 0; row < 8; row++) { const y = 10 + row * 6; hand(5, 17, y, 1, 4); hand(21, 40, y, 1, 4); if (r() < 0.6) for (let k = 0; k < 3; k++) put(46 + k * 2, y - 1, ink, 0.8); }
+  }
+  if (K.env) {   // sobre: solapa triangular i adreça il·legible
+    for (let x = 0; x < w; x++) { const fy = Math.abs(x - w / 2) * (h * 0.7 / (w / 2)); put(x, Math.min(h - 2, h * 0.7 - fy * 0.9 + 1), shade(K.base, 0.7), 0.7); }
+    if (K.addr) hand(Math.round(w * 0.3), Math.round(w * 0.82), Math.round(h * 0.62), 2, 4);
+    put(w / 2, h * 0.55, PAPER.red, 0.8); put(w / 2 + 1, h * 0.55, PAPER.red, 0.8); put(w / 2, h * 0.55 + 1, PAPER.red, 0.8);
+  }
+  // 5) forma: vores irregulars, cantonades tallades i algun esquinçament (alfa 0 → alphaTest descarta el píxel)
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const d = Math.min(x, y, w - 1 - x, h - 1 - y); if (d < Math.round(nEdge(x * 3, y * 3, w, h) * 1.6)) alpha[y * w + x] = 0; }
+  for (const [cx, cy] of [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]]) { const c = 1 + Math.floor(r() * (r() < 0.4 ? 5 : 2)); for (let a = 0; a < c; a++) for (let b = 0; b < c - a; b++) { alpha[(cy === 0 ? b : h - 1 - b) * w + (cx === 0 ? a : w - 1 - a)] = 0; } }
+  if (!K.env) for (let n = 0, side = Math.floor(r() * 4); n < 2; n++) { const t = 4 + Math.floor(r() * ((side % 2 ? h : w) - 8)); for (let k = 0; k < 2; k++) for (let b = -(2 - k); b <= (2 - k); b++) { const xx = side === 0 ? t + b : side === 1 ? w - 1 - k : side === 2 ? t + b : k; const yy = side === 0 ? k : side === 1 ? t + b : side === 2 ? h - 1 - k : t + b; if (at(xx, yy) >= 0) alpha[yy * w + xx] = 0; } }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, buf[y * w + x], alpha[y * w + x]);
+}
+export const PAPER_KEYS = Object.keys(PAPER.kinds);
+
 export const PAINTERS_V2 = { facade: paintFacade, stone: paintStoneV2, roof: paintRoofV2, wood: paintWoodV2, dirt: paintDirtV2, metal: paintMetal };
 // Mida (px) amb què es pinta cada textura nova (abans: pedra 64, teulada 64, fusta 32, terra 32).
 export const SIZES_V2 = { facade: 128, stone: 128, roof: 128, wood: 64, dirt: 64, metal: 64 };
