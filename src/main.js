@@ -19,7 +19,7 @@ import { createNoteView, createReadView } from './ui/noteView.js';
 import { createCryptSounds } from './audio/cryptSounds.js';
 import { createAudioEngine } from './audio/audioEngine.js';
 import { createAudioSystem } from './audio/audioSystem.js';
-import { createZoneClassifier } from './audio/audioZones.js';   // Fase G
+import { createZoneClassifier } from './audio/audioZones.js'; import { createSamples } from './audio/samples.js'; import { createWardrobe } from './player/wardrobe.js';   // Fase G, P
 // Fase D.3.1: menú de pausa, desar/carregar, documents i mapa (cada cosa al seu mòdul; aquí només es connecten)
 import { createPauseController } from './game/pauseState.js';
 import { captureState, canSave, applyState, readSave, writeSave, formatSavedAt } from './game/saveGame.js';
@@ -449,7 +449,7 @@ const cryptOccluders = buildColliders({ BUILDINGS: [], WALLS: [], PROPS: [], CRY
 const gameplay = createGameplay({ KEYS, SECRET_DOOR, churchDoor, houseDoors, occluders: doorOccluders, playerRadius: PLAYER_RADIUS, crypt: { def: CRYPT, occluders: cryptOccluders }, cemeteryGate: { gate: cemeteryGate, def: CEM_GATE, mech: CEM_GATE_MECH }, mausoleum: { mau: mausoleum, occluders: mausoleum.colliders.filter((c) => c.id !== 'MAU-PEDESTAL' && c.id !== 'MAU-LEAF') }, belfry: { bel: belfry }, narrative: { defs: NARRATIVE_DOCS, onRead: (id) => documents.discover(id) } });
 const cryptVisual = village.crypt;            // geometria i animacions de la cripta (grup propi, fora del poble)
 const audioEngine = createAudioEngine({ storage: (() => { try { return window.localStorage; } catch (e) { return null; } })() });   // Fase G: un sol context d'àudio
-const cryptSounds = createCryptSounds(audioEngine);
+const samples = createSamples(audioEngine); const cryptSounds = createCryptSounds(audioEngine, { override: (n) => n === 'stone' && samples.play('portaMausoleu') });   // Fase P: sons en fitxer
 const noteView = createNoteView(CRYPT); const readView = createReadView();   // Fase I: lectura dels documents del món
 // Fase D.4: sota terra la llum ambiental passa a un to CÀLID (el de les espelmes) i una mica més alta; a la superfície no canvia res.
 const baseHemiSky = hemiLight.color.clone(); const baseHemiGround = hemiLight.groundColor.clone();
@@ -467,7 +467,7 @@ function syncPuzzleVisual() { // només toca la geometria quan l'estat ha canvia
     if (p !== shown[key]) { shown[key] = p; puzzleVisual.setContainerProgress(id, p); }
   }
   for (const k of KEYS) {
-    const vis = gameplay.containers[k.container].isOpen() && !gameplay.hasKeyTaken(k.id);
+    const vis = (gameplay.containers[k.container].isOpen() || gameplay.containers[k.container].progress() > 0.001) && !gameplay.hasKeyTaken(k.id);   // Fase O: també mentre es tanca
     if (vis !== shown.keys[k.id]) { shown.keys[k.id] = vis; puzzleVisual.setKeyVisible(k.id, vis); }
     const ins = gameplay.secretDoor.isInserted(k.id);
     if (ins !== shown.inserted[k.id]) { shown.inserted[k.id] = ins; puzzleVisual.setKeyInserted(k.id, ins); }
@@ -940,7 +940,7 @@ function doLoad() {
   if (r.status !== 'ok') return { ok: false, message: 'La partida desada està malmesa i no es pot carregar.' };
   const res = applyState(saveCtx(), r.data, saveDefs);
   if (!res.ok) { console.warn('Càrrega refusada:', res.errors); return { ok: false, message: res.error }; }
-  refreshWorld(); audio.rebase();
+  refreshWorld(); audio.rebase(); wardrobe.abort();
   return { ok: true, message: 'Partida carregada. Prem "Tornar al joc" per continuar.' };
 }
 const pauseMenu = createPauseMenu({
@@ -955,10 +955,10 @@ const pauseMenu = createPauseMenu({
   actions: { resume: () => pause.resume(), save: doSave, load: doLoad },
 });
 const audio = createAudioSystem({   // Fase G: ambients, passos, sons d'interacció i música (observa l'estat; no toca cap mecànica)
-  engine: audioEngine, cryptSounds, game: gameplay, secretKeys: SECRET_DOOR.slots.map((q) => q.key), containerKinds: Object.fromEntries(KEYS.map((k) => [k.container, k.reveal])),
+  engine: audioEngine, cryptSounds, samples, game: gameplay, secretKeys: SECRET_DOOR.slots.map((q) => q.key), containerKinds: Object.fromEntries(KEYS.map((k) => [k.container, k.reveal])),
   classifier: createZoneClassifier({ zones: mapData.zones, mausoleum: MAUSOLEUM, belfry: BELFRY }),
   flags: () => ({ slabOn: slab.state !== 'off', mauSolved: mausoleum.puzzle.solved, mauSecret: mausoleum.secretOpen(), bells: belfry.solved, sd: gameplay.secretDoor.state === 'open', crypt: gameplay.crypt.puzzle.solved() }),
-});
+}); const wardrobe = createWardrobe({ samples, sfx: audio.sfx, ui: village.wardrobe }); gameplay.targets.push(wardrobe.target);   // Fase P: armari del susto (pis de dalt de la casa C)
 // Eina de depuració per a proves en navegador (consola: window.__forgottenVillage); el joc no la fa servir
 window.__forgottenVillage = { audio, pause, documents, mausoleum, belfry, slab, getPose, setPose, refreshWorld, doSave, doLoad, gameplay, mapProgress, get gameTime() { return gameTime; } };
 
@@ -989,7 +989,7 @@ function animate() {
   const gdt = pause.started ? pause.gameDt(dt) : dt; // abans del primer clic el món «respira» (el jugador no es pot moure)
   if (gdt > 0) {
     updatePlayer(gdt);
-    audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' });
+    audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' }); wardrobe.update(gdt, { x: camera.position.x, z: camera.position.z, level: playerLevel }); village.wardrobe.setOpen(wardrobe.progress);
     sky.update(gdt, camera, gameTime); // el cel segueix la càmera (després de moure-la)
   }
   flashlight.update(); renderer.render(scene, camera);   // Fase N: el feix segueix la càmera d'aquest fotograma

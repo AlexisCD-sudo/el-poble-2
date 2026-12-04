@@ -30,7 +30,7 @@ export function createTriggerWatcher(game, { secretKeys = [], containerKinds = {
         else if (b === 'closing') out.push({ name: 'houseDoorClose' });
         else if (b === 'closed' && a === 'closing') out.push({ name: 'houseDoorShut' });
       }
-      for (const id of Object.keys(cur.containers)) if (cur.containers[id] && !prev.containers[id]) out.push({ name: containerKinds[id] === 'drawer' ? 'drawerOpen' : 'chestOpen', id });
+      for (const id of Object.keys(cur.containers)) if (id in prev.containers && cur.containers[id] !== prev.containers[id]) out.push({ name: containerKinds[id] === 'drawer' ? 'drawerOpen' : 'chestOpen', id });   // Fase O: el MATEIX so en obrir i en tancar
       for (const id of cur.items) if (!prev.items.has(id)) out.push({ name: 'pickup', id });
       if (cur.inserted > prev.inserted) out.push({ name: 'keyInsert' });
       if (cur.secret !== prev.secret && cur.secret === 'opening') out.push({ name: 'secretDoor' });

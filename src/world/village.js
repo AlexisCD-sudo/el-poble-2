@@ -1124,8 +1124,28 @@ function addRoof(b, span, length, eave, rise, tint) {
       rib.rotateZ(-side * A);
       b.add('roof', rib, rx, ry, length / 2, { tint: jit(shade(tint, 0.82), 0.08, b.rnd) });
     }
+    // Fase O: cantell de gablet (tauló que acaba la vora de cada hastial) i caps de biga que sobresurten sota el ràfec
+    const mid = [(p0[0] + pr[0]) / 2, (p0[1] + pr[1]) / 2];
+    for (const zEnd of [-og, length + og]) {
+      const fascia = texBox(run + 0.03, 0.15, 0.035, TILE.wood, b.rnd);
+      fascia.rotateZ(-side * A);
+      b.add('wood', fascia, mid[0] + dir[0] * 0.015 - nrm[0] * 0.045, mid[1] + dir[1] * 0.015 - nrm[1] * 0.045, zEnd + (zEnd < 0 ? -0.0025 : 0.0025), { tint: jit(shade(TIMBER, 0.9), 0.08, b.rnd) });
+    }
+    const nTail = Math.max(2, Math.round(length / 1.1));
+    for (let k = 0; k < nTail; k++) {
+      const zt = 0.4 + (length - 0.8) * (k / (nTail - 1));
+      const tail = texBox(0.34, 0.085, 0.07, TILE.wood, b.rnd);
+      tail.rotateZ(-side * A);
+      b.add('wood', tail, p0[0] + dir[0] * 0.12 - nrm[0] * 0.0425, p0[1] + dir[1] * 0.12 - nrm[1] * 0.0425, zt, { tint: jit(shade(TIMBER, 0.85), 0.1, b.rnd) });
+    }
   }
-  b.add('plain', new THREE.BoxGeometry(0.32, 0.1, len + 0.02), 0, eave + rise + 0.04, length / 2, { tint: 0x5a3a30 });
+  // Fase O: carener en trams (cadascun una mica més alt o més ample): ja no és una barra perfectament recta
+  const nRidge = Math.max(2, Math.round(len / 2.2));
+  for (let k = 0; k < nRidge; k++) {
+    const z0 = -og + (len / nRidge) * k; const z1 = -og + (len / nRidge) * (k + 1);
+    const dy = (b.rnd() - 0.5) * 0.03; const wdt = 0.3 + b.rnd() * 0.05;
+    b.add('plain', new THREE.BoxGeometry(wdt, 0.1, z1 - z0 + (k < nRidge - 1 ? 0.04 : 0)), 0, eave + rise + 0.04 + dy, (z0 + z1) / 2 + (k < nRidge - 1 ? 0.02 : 0), { tint: jit(0x5a3a30, 0.06, b.rnd) });
+  }
 }
 
 // --- Cos de pedra (secció de casa: rectangle + hastial) ---
@@ -2507,8 +2527,11 @@ function addHouseDoor(b, door, building, g, mats, seed) {
   // Bastiment de pedra exterior i llindar. Cap peça comparteix cara coplanar amb una altra del mateix sentit.
   b.box('stone', { xMin: -lw, xMax: -hw, yMin: 0, yMax: top, zMin: 0, zMax: DOOR.jamb }, 0xe0dccf);
   b.box('stone', { xMin: hw, xMax: lw, yMin: 0, yMax: top, zMin: 0, zMax: DOOR.jamb }, 0xe0dccf);
-  b.box('stone', { xMin: -lw, xMax: lw, yMin: top, yMax: top + 0.2, zMin: 0, zMax: DOOR.jamb + 0.02 }, 0xd4cfc0);
+  b.box('stone', { xMin: -lw - 0.1, xMax: lw + 0.1, yMin: top, yMax: top + 0.2, zMin: 0, zMax: DOOR.jamb + 0.02 }, 0xd4cfc0);   // Fase O: la llinda sobresurt 10 cm a cada costat
+  b.box('stone', { xMin: -lw - 0.18, xMax: lw + 0.18, yMin: top + 0.2, yMax: top + 0.27, zMin: 0, zMax: DOOR.jamb + 0.08 }, 0xcdc8b9);   // Fase O: petita cornisa
   b.box('stone', { xMin: -hw, xMax: hw, yMin: 0, yMax: 0.04, zMin: -t, zMax: 0.14 }, 0xcfcabb);
+  b.box('stone', { xMin: -hw - 0.12, xMax: hw + 0.12, yMin: 0, yMax: 0.03, zMin: 0.14, zMax: 0.32 }, 0xc2bdae);   // Fase O: llindar exterior pla (a ras de terra: sense graó físic)
+  for (const sd of [-1, 1]) b.box('stone', { xMin: sd < 0 ? -lw - 0.03 : hw + 0.01, xMax: sd < 0 ? -hw - 0.01 : lw + 0.03, yMin: 0, yMax: 0.16, zMin: 0, zMax: DOOR.jamb + 0.03 }, 0xc9c4b5);   // Fase O: peu de cada muntant
   // Llinda de fusta a la cara interior (no hi ha muntants de fusta: la fulla en gira al costat)
   b.box('wood', { xMin: -hw - 0.07, xMax: hw + 0.07, yMin: top, yMax: top + 0.08, zMin: -t - 0.06, zMax: -t }, TIMBER);
   // Fulla mòbil
@@ -2707,6 +2730,14 @@ function buildKeyMesh(mats, def, orient, seed) {
   return g;
 }
 
+// Fase O: davanter de calaix amb relleu: plafó elevat (7 mm), escut de ferro i anella penjada (TorusGeometry de 3×8 = 48 triangles). `zf` = cara del davanter.
+function drawerFrontDetail(b, x0, x1, y0, y1, zf) {
+  const cx = (x0 + x1) / 2; const cy = (y0 + y1) / 2;
+  b.box('wood', { xMin: x0 + 0.04, xMax: x1 - 0.04, yMin: y0 + 0.035, yMax: y1 - 0.035, zMin: zf, zMax: zf + 0.007 }, shade(WOOD_L, 1.06));
+  b.box('plainD', { xMin: cx - 0.06, xMax: cx + 0.06, yMin: cy - 0.03, yMax: cy + 0.035, zMin: zf + 0.007, zMax: zf + 0.014 }, IRON_D);
+  b.add('plainD', new THREE.TorusGeometry(0.024, 0.005, 3, 8), cx, cy - 0.012, zf + 0.022, { tint: IRON_D });
+}
+
 function furnitureBody(b, item) {
   const f = item.visual.footprint; const h = item.visual.height;
   const { xMin, xMax, zMin, zMax } = f;
@@ -2738,8 +2769,9 @@ function furnitureBody(b, item) {
       for (const x of [xMin + 0.03, xMax - 0.09]) b.box('wood', { xMin: x, xMax: x + 0.06, yMin: 0, yMax: 0.06, zMin: zMin + 0.03, zMax: zMin + 0.09 }, WOOD_D);
       for (const [y0, y1] of [[0.34, 0.6], [0.06, 0.32]]) { // dos calaixos tancats
         b.box('wood', { xMin: xMin + 0.06, xMax: xMax - 0.06, yMin: y0, yMax: y1, zMin: zMax, zMax: zMax + 0.025 }, shade(WOOD_L, 0.92));
-        b.box('plainD', { xMin: cx - 0.04, xMax: cx + 0.04, yMin: (y0 + y1) / 2 - 0.02, yMax: (y0 + y1) / 2 + 0.02, zMin: zMax + 0.025, zMax: zMax + 0.05 }, IRON_D);
+        drawerFrontDetail(b, xMin + 0.06, xMax - 0.06, y0, y1, zMax + 0.025);   // Fase O: plafó, escut i anella de ferro
       }
+      for (const x0 of [xMin, xMax - 0.05]) b.box('wood', { xMin: x0, xMax: x0 + 0.05, yMin: 0.06, yMax: 0.9, zMin: zMax, zMax: zMax + 0.03 }, shade(WOOD_D, 0.9));   // Fase O: muntants de la cara (marquen les vores)
       break;
     }
     case 'cabinet': { // armari baix de dues portes (la cara que mira `faces`)
@@ -2777,6 +2809,16 @@ function furnitureBody(b, item) {
       b.box('wood', { xMin: xMin + 0.05, xMax: xMax - 0.05, yMin: 0.06, yMax: 0.36, zMin: zMin + 0.05, zMax: zMax - 0.05 }, CLOTH); // manta (damunt hi jeu la clau)
       b.box('wood', { xMin: xMax - CHEST_LID.setback, xMax: xMax - 0.05, yMin: hy - 0.05, yMax: hy, zMin: zMin + 0.05, zMax: zMax - 0.05 }, WOOD_D);   // Fase H: llistó fix del darrere (la tapa, més curta, no el travessa en girar)
       for (const z of [zMin + 0.2, zMax - 0.26]) b.box('plainD', { xMin: xMin - 0.012, xMax: xMax + 0.012, yMin: 0.06, yMax: hy + 0.012, zMin: z, zMax: z + 0.06 }, IRON_D);
+      // Fase O: vores marcades (peanya i muntants), escut del pany a la cara davantera (oest) i una anella a cada cap (nord i sud)
+      b.box('wood', { xMin: xMin - 0.012, xMax, yMin: 0, yMax: 0.045, zMin: zMin - 0.012, zMax: zMax + 0.012 }, shade(WOOD_D, 0.85));
+      for (const z0 of [zMin - 0.012, zMax - 0.045]) b.box('wood', { xMin: xMin - 0.012, xMax: xMin + 0.045, yMin: 0.045, yMax: hy, zMin: z0, zMax: z0 + 0.057 }, shade(WOOD_D, 0.9));
+      b.box('plainD', { xMin: xMin - 0.016, xMax: xMin, yMin: 0.25, yMax: 0.37, zMin: cz - 0.05, zMax: cz + 0.05 }, IRON_D);
+      b.box('plainD', { xMin: xMin - 0.02, xMax: xMin - 0.016, yMin: 0.29, yMax: 0.33, zMin: cz - 0.008, zMax: cz + 0.008 }, 0x0c0b0e);
+      for (const sz of [-1, 1]) {
+        const zf = sz < 0 ? zMin : zMax;
+        b.box('plainD', { xMin: cx - 0.04, xMax: cx + 0.04, yMin: 0.22, yMax: 0.3, zMin: sz < 0 ? zf - 0.008 : zf, zMax: sz < 0 ? zf : zf + 0.008 }, IRON_D);
+        b.add('plainD', new THREE.TorusGeometry(0.03, 0.006, 3, 8), cx, 0.245, zf + sz * 0.016, { tint: IRON_D });
+      }
       break;
     }
     default: fail(`${item.id}: tipus de moble desconegut '${item.type}'`);
@@ -2926,6 +2968,16 @@ function drawFramed(b, item) {
         break;
       }
       case 'wardrobe': { // armari gran de dues portes amb cornisa
+        if (item.id === WARDROBE_ID) {   // Fase Q: cos buit i obert al davant; les portes (que giren) i l'interior negre són a buildWardrobeDoors
+          b.box('wood', { xMin: xMin - 0.03, xMax: xMax + 0.03, yMin: h - 0.08, yMax: h, zMin: zMin - 0.02, zMax: zMax + 0.04 }, WOOD_L);
+          b.box('wood', { xMin: xMin + 0.02, xMax: xMax - 0.02, yMin: 0, yMax: 0.08, zMin: zMin + 0.02, zMax: zMax - 0.02 }, WOOD_D);
+          b.box('wood', { xMin, xMax: xMin + 0.06, yMin: 0.08, yMax: h - 0.08, zMin, zMax }, WOOD_D);
+          b.box('wood', { xMin: xMax - 0.06, xMax, yMin: 0.08, yMax: h - 0.08, zMin, zMax }, WOOD_D);
+          b.box('wood', { xMin, xMax, yMin: 0.08, yMax: h - 0.08, zMin, zMax: zMin + 0.04 }, WOOD_D);
+          b.box('wood', { xMin, xMax, yMin: h - 0.14, yMax: h - 0.08, zMin, zMax }, WOOD_D);
+          b.box('wood', { xMin, xMax, yMin: 0.08, yMax: 0.14, zMin, zMax }, WOOD_D);
+          break;
+        }
         b.box('wood', { xMin, xMax, yMin: 0.08, yMax: h - 0.08, zMin, zMax }, WOOD_D);
         b.box('wood', { xMin: xMin - 0.03, xMax: xMax + 0.03, yMin: h - 0.08, yMax: h, zMin: zMin - 0.02, zMax: zMax + 0.04 }, WOOD_L);
         b.box('wood', { xMin: xMin + 0.02, xMax: xMax - 0.02, yMin: 0, yMax: 0.08, zMin: zMin + 0.02, zMax: zMax - 0.02 }, WOOD_D);
@@ -2948,6 +3000,57 @@ function drawFramed(b, item) {
       default: fail(`${item.id}: tipus de moble desconegut '${item.type}'`);
     }
   });
+}
+
+// ---------------------------------------------------------------------
+// ARMARI DE L'ESPELMA (Fases Q, P3 i P4): dues portes de geometria real que giren sobre les frontisses, interior totalment negre (MeshBasicMaterial negre, sense llum)
+// i una espelma petita SOLA a terra de l'armari, amb un halo i una taca de llum càlida molt fluixos (el fons de l'armari queda a les fosques). Només C-U-WARD (casa C, pis superior).
+// IMPORTANT: tot el poble té les matrius congelades (createVillage → matrixAutoUpdate = userData.dynamic); les portes i la flama que es mouen porten `userData.dynamic = true`.
+// L'estat el porta src/player/wardrobe.js; aquí només es dibuixa:
+//   setOpen(p): 0 (tancat) → 1 (obert, ~100°) · setCandle(k): 0 = apagada/amagada, >0 = encesa amb intensitat k (parpelleig)
+// ---------------------------------------------------------------------
+const WARDROBE_ID = 'C-U-WARD';
+export const WARDROBE_VISUAL = { openAngle: 1.75, candleH: 0.16, candleFront: 0.24 };   // candleFront: distància de l'espelma a la cara frontal (m)
+// Mides i posicions (món, metres) de l'interior de l'armari, l'espelma i les frontisses: mateixes fórmules per al dibuix i per a les proves.
+export function wardrobeLayout(f, h, y, V = WARDROBE_VISUAL) {
+  const cx = (f.xMin + f.xMax) / 2; const zFront = f.zMin; const innerW = f.xMax - f.xMin - 0.12; const depth = f.zMax - f.zMin - 0.04; const floorY = y + 0.14;
+  return { cx, zFront, innerW, depth, floorY, leafW: innerW / 2 - 0.005, leafH: h - 0.28,
+    inner: { xMin: cx - innerW / 2, xMax: cx + innerW / 2, yMin: floorY, yMax: y + h - 0.14, zMin: zFront, zMax: zFront + depth },
+    candle: { x: cx, z: zFront + V.candleFront, base: floorY, top: floorY + V.candleH, flameY: floorY + V.candleH + 0.03 },
+    hingeW: f.xMin + 0.06, hingeE: f.xMax - 0.06, hingeY: floorY };
+}
+function buildWardrobeDoors(mats, parent) {
+  const item = FURNITURE.find((q) => q.id === WARDROBE_ID); if (!item) return null;
+  const f = item.visual.footprint; const h = item.visual.height; const y = FLOORS.slabs.find((q) => q.buildingId === item.buildingId).y; const V = WARDROBE_VISUAL;
+  const group = makeGroup('WardrobeDoors', item.id); const L = wardrobeLayout(f, h, y, V);
+  const { cx, zFront, innerW, depth } = L;   // cara nord: el davant és a z = zMin; interior: x entre les parets laterals de 6 cm, z fins al fons de 4 cm
+  const cavity = new THREE.Mesh(new THREE.BoxGeometry(innerW - 0.01, h - 0.29, depth - 0.005), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide }));
+  cavity.position.set(cx, y + 0.14 + (h - 0.28) / 2, zFront + 0.002 + (depth - 0.005) / 2); cavity.name = 'WardrobeCavity'; group.add(cavity);
+  const w = L.leafW; const H = L.leafH; const leaves = [];
+  for (const sign of [1, -1]) {   // +1: frontissa a l'oest, s'estén cap a l'est; −1: al revés
+    const leaf = new THREE.Group(); leaf.name = `WardrobeLeaf${sign > 0 ? 'W' : 'E'}`; leaf.userData.dynamic = true; const lb = new Builder(leaf, mats, 7400 + sign);
+    const x0 = sign > 0 ? 0 : -w; const x1 = sign > 0 ? w : 0; const hx = sign > 0 ? w - 0.07 : -w + 0.03;
+    lb.box('wood', { xMin: x0, xMax: x1, yMin: 0, yMax: H, zMin: -0.03, zMax: 0 }, shade(WOOD_L, 0.92));
+    lb.box('wood', { xMin: x0 + 0.07, xMax: x1 - 0.07, yMin: 0.16, yMax: H - 0.16, zMin: -0.045, zMax: -0.03 }, shade(WOOD_D, 1.1));   // plafó
+    lb.box('plainD', { xMin: hx, xMax: hx + 0.04, yMin: H * 0.45, yMax: H * 0.45 + 0.14, zMin: -0.07, zMax: -0.045 }, IRON_D);       // tirador
+    lb.finish(); leaf.position.set(sign > 0 ? L.hingeW : L.hingeE, L.hingeY, zFront); group.add(leaf); leaves.push({ leaf, sign });
+  }
+  // Espelma SOLA a terra de l'armari, al centre: ciri + flama + halo petit + taca de llum fluixa al terra (additiva). Les parets i el fons no s'il·luminen: queden negres.
+  const candleG = new THREE.Group(); candleG.name = 'WardrobeCandle'; candleG.visible = false; const C = L.candle;
+  const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, V.candleH, 6), new THREE.MeshBasicMaterial({ color: 0xa89c82 })); wax.position.set(C.x, C.base + V.candleH / 2, C.z); candleG.add(wax);
+  const flame = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.06, 5), mats.flame); flame.position.set(C.x, C.flameY, C.z); flame.userData.dynamic = true; candleG.add(flame);
+  const halo = new THREE.Sprite(mats.glowSoft.clone()); halo.position.set(C.x, C.flameY + 0.01, C.z); halo.scale.set(0.3, 0.3, 1); halo.userData.dynamic = true; candleG.add(halo);
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), new THREE.MeshBasicMaterial({ map: mats.glowSoft.map, color: 0xffa850, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending }));
+  pool.rotation.x = -Math.PI / 2; pool.position.set(C.x, C.base + 0.004, C.z); pool.userData.dynamic = true; candleG.add(pool);
+  group.add(candleG); parent.add(group);
+  return {
+    group, cavity, leaves: leaves.map((q) => q.leaf), candle: candleG,
+    setOpen(p) { const a = V.openAngle * Math.max(0, Math.min(1, p)); for (const { leaf, sign } of leaves) leaf.rotation.y = sign * a; },
+    setCandle(k) {
+      const on = k > 0; candleG.visible = on; if (!on) return;
+      flame.scale.set(0.9 + 0.2 * k, 0.8 + 0.4 * k, 0.9 + 0.2 * k); halo.material.opacity = Math.min(0.4, 0.12 + 0.18 * k); pool.material.opacity = Math.min(0.4, 0.15 + 0.22 * k);
+    },
+  };
 }
 
 // Espelma de paret: cadell de ferro (plaqueta + bacina) a la paret interior més propera de la casa.
@@ -3083,7 +3186,7 @@ function buildFurniture(mats, parent, opts, puzzle) {
     const f = drs.visual.footprint;
     const b = new Builder(drawer, mats, 6100);
     b.box('wood', { xMin: f.xMin + 0.06, xMax: f.xMax - 0.06, yMin: 0.62, yMax: 0.88, zMin: f.zMax, zMax: f.zMax + 0.03 }, shade(WOOD_L, 0.92)); // front
-    b.box('plainD', { xMin: (f.xMin + f.xMax) / 2 - 0.04, xMax: (f.xMin + f.xMax) / 2 + 0.04, yMin: 0.73, yMax: 0.77, zMin: f.zMax + 0.03, zMax: f.zMax + 0.06 }, IRON_D);
+    drawerFrontDetail(b, f.xMin + 0.06, f.xMax - 0.06, 0.62, 0.88, f.zMax + 0.03);   // Fase O: plafó, escut i anella (abans, un tirador de caixa)
     b.box('wood', { xMin: f.xMin + 0.09, xMax: f.xMax - 0.09, yMin: 0.62, yMax: 0.64, zMin: f.zMax - 0.4, zMax: f.zMax }, WOOD_D);       // fons
     for (const x of [f.xMin + 0.06, f.xMax - 0.09]) b.box('wood', { xMin: x, xMax: x + 0.03, yMin: 0.64, yMax: 0.8, zMin: f.zMax - 0.4, zMax: f.zMax }, WOOD_D);
     b.box('wood', { xMin: f.xMin + 0.09, xMax: f.xMax - 0.09, yMin: 0.64, yMax: 0.8, zMin: f.zMax - 0.4, zMax: f.zMax - 0.37 }, WOOD_D);
@@ -3101,9 +3204,11 @@ function buildFurniture(mats, parent, opts, puzzle) {
     lidPivot.position.set(f.xMax - CHEST_LID.setback, CHEST_LID.rimY, (f.zMin + f.zMax) / 2);
     const b = new Builder(lidPivot, mats, 6200);
     const w = f.xMax - f.xMin - CHEST_LID.setback; const d = f.zMax - f.zMin;
-    b.box('wood', { xMin: -w, xMax: 0, yMin: 0, yMax: 0.07, zMin: -d / 2, zMax: d / 2 }, shade(WOOD_D, 0.95));
-    b.box('wood', { xMin: -w, xMax: 0, yMin: 0.07, yMax: 0.11, zMin: -d / 2 + 0.05, zMax: d / 2 - 0.05 }, WOOD_D); // bombat
-    for (const z of [-d / 2 + 0.2, d / 2 - 0.26]) b.box('plainD', { xMin: -w - 0.012, xMax: 0, yMin: 0.0, yMax: 0.115, zMin: z, zMax: z + 0.06 }, IRON_D);
+    // Fase O: tapa lleugerament bombada en tres graons, SENSE superar el gruix de chestLid.js (0,115 m: si no, en obrir-se al 90° tocaria la paret).
+    b.box('wood', { xMin: -w, xMax: 0, yMin: 0, yMax: 0.065, zMin: -d / 2, zMax: d / 2 }, shade(WOOD_D, 0.95));
+    b.box('wood', { xMin: -w, xMax: 0, yMin: 0.065, yMax: 0.095, zMin: -d / 2 + 0.05, zMax: d / 2 - 0.05 }, WOOD_D); // bombat
+    b.box('wood', { xMin: -w + 0.05, xMax: -0.03, yMin: 0.095, yMax: 0.111, zMin: -d / 2 + 0.13, zMax: d / 2 - 0.13 }, shade(WOOD_D, 1.05));   // segon graó
+    for (const z of [-d / 2 + 0.2, d / 2 - 0.26]) b.box('plainD', { xMin: -w - 0.012, xMax: 0, yMin: 0.0, yMax: 0.115, zMin: z, zMax: z + 0.06 }, IRON_D);   // la banda de ferro sobresurt 4 mm per sobre del graó
     b.box('plainD', { xMin: -w - 0.03, xMax: -w + 0.02, yMin: 0.02, yMax: 0.09, zMin: -0.04, zMax: 0.04 }, IRON_D); // pany
     b.finish();
     group.add(lidPivot);
@@ -5434,6 +5539,7 @@ export function buildVillage(scene, options = {}) {
   if (opts.cobwebs) buildCobwebs(mats, root);
   const houseLights = opts.houseLights ? buildInteriorLights(root) : [];
   const secretDoor = buildSecretDoor(mats, root);
+  const wardrobeDoors = buildWardrobeDoors(mats, root);   // Fase Q: portes giratòries de l'armari del susto
   const churchLight = buildChurchDecor(mats, root, opts);
   buildProps(mats, tex, root);
   const lanternLights = buildLanterns(mats, tex, root, opts);
@@ -5489,5 +5595,5 @@ export function buildVillage(scene, options = {}) {
     setContainerProgress: furniture.handles.setContainer,
     setKeyVisible: furniture.handles.setKeyVisible,
   };
-  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, crypt, cemeteryGate, mausoleum, belfry, dispose };
+  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, wardrobe: wardrobeDoors || { setOpen() {}, setCandle() {} }, crypt, cemeteryGate, mausoleum, belfry, dispose };
 }

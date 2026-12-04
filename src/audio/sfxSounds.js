@@ -21,6 +21,9 @@ export function createSfx(engine, synth, rnd = Math.random) {
     keyInsert(d, t, v, r) { synth.tone(d, 2100 * r, t, 0.07, 0.08 * v, 'square', 1500); synth.noise(d, 0.12, t, 'bandpass', 3000, 2000, 0.1 * v, 0.002, 2, 0.1); synth.tone(d, 1200 * r, t + 0.3, 0.09, 0.09 * v, 'square', 800); synth.noise(d, 0.1, t + 0.3, 'bandpass', 2500, 1500, 0.1 * v, 0.002, 2, 0.1); synth.tone(d, 140 * r, t + 0.5, 0.25, 0.1 * v, 'sine', 90, 0.2); },
     gateOpen(d, t, v, r) { synth.tone(d, 520 * r, t, 0.35, 0.1 * v, 'triangle', 300, 0.35); synth.noise(d, 0.3, t, 'bandpass', 3200, 1500, 0.18 * v, 0.003, 3, 0.35);
       synth.tone(d, 420 * r, t + 0.5, 2.2, 0.06 * v, 'sawtooth', 300 * r, 0.3); synth.noise(d, 2.2, t + 0.5, 'bandpass', 900 * r, 550 * r, 0.14 * v, 0.2, 8, 0.3); },
+    // --- Fase P/P4: armari del pis de dalt (reserva sintetitzada dels cops i el cop fort de portes) ---
+    knock(d, t, v, r) { [0, 0.3, 0.58].forEach((o) => { synth.noise(d, 0.1, t + o, 'lowpass', 520, 200, 0.5 * v, 0.002, 1, 0.1); synth.tone(d, 95 * r, t + o, 0.14, 0.4 * v, 'sine', 60, 0.1); }); },
+    slam(d, t, v, r) { synth.noise(d, 0.35, t, 'lowpass', 900, 150, 1.0 * v, 0.001, 1, 0.06); synth.tone(d, 95 * r, t, 0.6, 1.0 * v, 'sine', 32, 0.05); synth.tone(d, 150 * r, t, 0.18, 0.5 * v, 'triangle', 60, 0.03); },   // cop fort de portes (puum!)
     // --- passos: cada superfície té el seu caràcter ---
     // Fase G.2: més suau i esmorteït (abans: atac de 2 ms, banda a 1800 Hz i cop greu a 170 Hz = «esclops»). Ara: atac de 12 ms, banda més greu i ampla de Q baixa,
     // un tros de «terra» discret i uns ~65 % menys de nivell. Només l'empedrat; la resta de superfícies queden com estaven.

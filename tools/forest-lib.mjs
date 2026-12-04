@@ -4,6 +4,8 @@ import { buildColliders, isPositionFree, clearance } from '../src/player/collisi
 export const COLS = [...buildColliders({ BUILDINGS: L.BUILDINGS, WALLS: L.WALLS, PROPS: L.PROPS, FURNITURE: L.FURNITURE, STAIRS: L.STAIRS }),
   ...buildColliders({ BUILDINGS: [], WALLS: [], PROPS: [], CEM_WALLS: L.CEM_WALLS, CEM_PROPS: L.CEM_PROPS })]
   .filter((c) => !(L.D4_REMOVED_COLLIDERS || []).includes(c.id));
+// Fase Q: el pou de l'escala de la cripta (parets visibles a la superfície) també és un obstacle: un pi hi havia crescut a dins.
+COLS.push(...buildColliders({ BUILDINGS: [], WALLS: [], PROPS: [], CRYPT_WALLS: L.CRYPT_WALLS.filter((w) => w.id.startsWith('CR-SH') || w.id === 'CR-BOX-N') }));
 export const PLAYER_R = L.PLAYER.collisionRadius;
 export const START = L.PLAYER.start;
 // distància mínima (m) de (x,z) a la superfície de qualsevol obstacle (≤ 0 dins). Només nivell terra (els colliders de planta alta no compten fora).

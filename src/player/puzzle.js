@@ -27,12 +27,13 @@ export function createContainer(def) {
   return {
     id: c.id, reveal: c.reveal,
     open() { if (c.opened) return false; c.opened = true; return true; },
-    isOpen() { return c.opened; },
+    close() { if (!c.opened) return false; c.opened = false; return true; },   // Fase O: es poden tornar a tancar (la mateixa animació, en sentit invers)
+    isOpen() { return c.opened; },   // la INTENCIÓ: obert (o obrint-se). Quan es tanca passa a false de seguida i l'animació torna enrere
     // 0 = tancat, 1 = obert del tot (amb l'animació suavitzada)
     progress() { return smooth(c.t); },
-    update(dt) { if (c.opened && c.t < 1) c.t = clamp01(c.t + dt / c.duration); },
+    update(dt) { if (c.opened && c.t < 1) c.t = clamp01(c.t + dt / c.duration); else if (!c.opened && c.t > 0) c.t = clamp01(c.t - dt / c.duration); },
     // Desar / carregar (Fase D.3.1)
-    isSettled() { return !c.opened || c.t >= 1; },
+    isSettled() { return c.opened ? c.t >= 1 : c.t <= 0; },
     snapshot() { return { opened: c.opened }; },
     restore(snap) { c.opened = !!snap.opened; c.t = c.opened ? 1 : 0; },
   };
@@ -148,7 +149,7 @@ export function createGameplay(opts) {
       },
     });
   }
-  // 2. Contenidors (calaix / arca): s'obren una vegada.
+  // 2. Contenidors (calaix / arca): s'obren i es tanquen amb E (Fase O). Per recollir la clau, la clau té prioritat mentre és dins.
   for (const k of KEYS) {
     const open = k.reveal === 'drawer' ? { x: k.pos.x, z: k.pos.z - 0.25 } : { x: k.pos.x - 0.35, z: k.pos.z };
     targets.push({
@@ -157,7 +158,18 @@ export function createGameplay(opts) {
       prompt: () => (k.reveal === 'drawer' ? 'E - obrir el calaix' : 'E - obrir l\'arca'),
       use: () => {
         containers[k.container].open();
-        say(k.reveal === 'drawer' ? 'Obres el calaix. Entre draps vells hi brilla una clau de bronze.' : 'Alces la tapa de l\'arca. Sota una manta podrida hi ha una clau de ferro.');
+        if (taken.has(k.id)) say(k.reveal === 'drawer' ? 'Obres el calaix. Ara és buit.' : 'Alces la tapa de l\'arca. Només hi queda la manta podrida.');   // Fase O: reobrir-lo ja buit
+        else say(k.reveal === 'drawer' ? 'Obres el calaix. Entre draps vells hi brilla una clau de bronze.' : 'Alces la tapa de l\'arca. Sota una manta podrida hi ha una clau de ferro.');
+        return null;
+      },
+    });
+    targets.push({   // Fase O: tancar. Mateixa posició que obrir; la clau (prioritat 1) guanya mentre és dins, així que no es tanca «sense voler» abans de recollir-la
+      id: `CLOSE-${k.container}`, x: open.x, z: open.z, range: 1.9, facing: 0.35, priority: 0.2,
+      enabled: () => containers[k.container].isOpen(),
+      prompt: () => (k.reveal === 'drawer' ? 'E - tancar el calaix' : 'E - tancar l\'arca'),
+      use: () => {
+        containers[k.container].close();
+        say(k.reveal === 'drawer' ? 'Tanques el calaix.' : 'Abaixes la tapa de l\'arca.');
         return null;
       },
     });

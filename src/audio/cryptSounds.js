@@ -5,7 +5,7 @@
 // Sense AudioContext (Node, navegador antic) tot són no-ops: el joc continua igual.
 // Fase G: si es passa un motor compartit (`engine`), el context i el canal d'efectes són els seus (un sol AudioContext per a tot el joc, amb
 // volum propi i pausa). Sense motor es comporta exactament com abans. Cap so no s'ha canviat.
-export function createCryptSounds(engine = null) {
+export function createCryptSounds(engine = null, { override = null } = {}) {   // Fase P: `override(nom)` → true = ja ha sonat un fitxer en lloc de la síntesi
   let ctx = null; let master = null; let failed = false;
   function ensure() {
     if (engine) {
@@ -72,6 +72,7 @@ export function createCryptSounds(engine = null) {
   return {
     play(name) {
       const c = ensure(); if (!c || !SOUNDS[name]) return;
+      try { if (override && override(name)) return; } catch (e) { /* cau a la síntesi */ }
       try { if (c.state === 'suspended') c.resume(); SOUNDS[name](c.currentTime + 0.01); } catch (e) { /* sense so: no és crític */ }
     },
     available: () => !failed,

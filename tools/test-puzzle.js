@@ -169,8 +169,8 @@ test('Casa A: a prop de la còmoda E obre el calaix; després E recull la Clau d
   expect(g.pressE(px, pz, 0, -1) === 'KEY-A', 'recollida');
   const k = g.inventory.list()[0];
   expect(k.id === 'KEY-A' && k.name === 'Clau del guardià' && k.symbol === 'bell' && /bronze/.test(k.description) && /campana/.test(k.description), JSON.stringify(k));
-  expect(g.hasKeyTaken('KEY-A') && g.target === null, 'ja no es pot recollir una altra vegada');
-  expect(g.pressE(px, pz, 0, -1) === null && g.inventory.count === 1, 'una segona E no duplica res');
+  expect(g.hasKeyTaken('KEY-A') && g.target && g.target.id === 'CLOSE-A-DRS', 'ja no es pot recollir una altra vegada; ara el calaix es pot tancar (Fase O)');
+  expect(g.pressE(px, pz, 0, -1) === 'CLOSE-A-DRS' && g.inventory.count === 1 && !g.containers['A-DRS'].isOpen(), 'una segona E tanca el calaix i no duplica res');
 });
 test('Casa B: E obre l\'arca; després E recull la Clau dels oblidats (ferro, lluna)', () => {
   const g = newGame();
@@ -215,15 +215,15 @@ test('La porta D1 (D.3.1) comença TANCADA i funciona amb E (obre i tanca) i amb
   const cd = createSwingDoor(DOORS.find((d) => d.id === 'D1'));
   const g = newGame(cd);
   g.update(dt, 0, -7, 0, -1);
-  expect(g.target && g.target.id === 'D1' && g.prompt === 'E — obrir la porta' && !cd.isOpen(), `inici: ${g.prompt}`);
+  expect(g.target && g.target.id === 'D1' && g.prompt === 'E - obrir la porta' && !cd.isOpen(), `inici: ${g.prompt}`);
   g.pressE(0, -7, 0, -1);
   for (let i = 0; i < 240; i++) cd.update(1 / 60, 0, -7, 0, 0, R, null);   // main.js l'actualitza cada fotograma
   g.update(dt, 0, -7, 0, -1);
-  expect(cd.isOpen() && g.prompt === 'E — tancar la porta', `oberta? angles ${cd.angles()}`);
+  expect(cd.isOpen() && g.prompt === 'E - tancar la porta', `oberta? angles ${cd.angles()}`);
   g.pressE(0, -7, 0, -1);
   for (let i = 0; i < 240; i++) cd.update(1 / 60, 0, -7, 0, 0, R, null);
   g.update(dt, 0, -7, 0, -1);
-  expect(!cd.isOpen() && g.prompt === 'E — obrir la porta', 'tancada una altra vegada');
+  expect(!cd.isOpen() && g.prompt === 'E - obrir la porta', 'tancada una altra vegada');
 });
 
 // ---------------------------------------------------------------- 4. col·lisions i mobles

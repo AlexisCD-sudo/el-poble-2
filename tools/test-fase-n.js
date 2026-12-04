@@ -159,7 +159,7 @@ test('D8 estil coherent: usa els materials dels arbres existents (pine, bark) i 
 
 console.log('E. Condicions de la fase');
 test('E1 llums existents, boira i materials de la Fase M intactes (ART_WORLD, LIGHT_TUNING) i layout, puzles, portes i àudio sense canvis', () => {
-  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/player/puzzle.js': 'c749393c23d45b56', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/audio/audioSystem.js': 'd463c18570c90163' };
+  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c' };
   for (const [f, h] of Object.entries(H)) expect(sha(f) === h, `${f} ha canviat`); const AD = read('../src/world/artDirection.js'); expect(/intensity: 1\.1 \}/.test(AD) && /fog: \{ near: 6, far: 50 \}/.test(AD) && /'L-HA':  \{ i: 18, d: 2\.3/.test(AD), 'valors de llum');
 });
 
