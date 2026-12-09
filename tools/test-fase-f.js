@@ -324,7 +324,7 @@ SECTION('G. Integració: main.js, puzzle.js, so, mausoleu (pista) i línies base
 test('G1. main.js connecta el campanar: createBelfry abans de les terres, superfície, interaccions, validació del desat, animació i so', () => {
   const m = read('../src/main.js');
   expect(m.indexOf('createBelfry(colliders') > m.indexOf('createMausoleum(colliders') && m.indexOf('createBelfry(colliders') < m.indexOf('createFloors('), 'ordre');
-  expect(/surfaces: \[belfry\.surface\]/.test(m) && /belfry: \{ bel: belfry \}/.test(m) && /BELFRY,\s*\/\/ Fase F/.test(m), 'terres, gameplay i saveDefs');
+  expect(/surfaces: \[(sewer\.surface, )?belfry\.surface\]/.test(m) && /belfry: \{ bel: belfry \}/.test(m) && /BELFRY,( SEWER: sewer\.saveDefs,)?\s*\/\/ Fase F/.test(m), 'terres, gameplay i saveDefs');
   expect(/belfryFrame\(dt,/.test(m) && /belfryFrame\(0,/.test(m), 'fotograma i refreshWorld'); expect(/floors\.resolve\([^)]*feetY\)/.test(m), 'el terra rep l\'alçada anterior');
   expect(/belfry\.setPlayerY\(feetY\)/.test(m), 'la barana del forat s\'activa segons l\'alçada');
 });
@@ -359,10 +359,7 @@ if (!realThree) {
 } else {
   const { buildVillage } = await import('../src/world/village.js');
   const scene = new THREE.Scene(); const v = buildVillage(scene, {}); const find = (n) => { const out = []; scene.traverse((o) => { if (o.name === n) out.push(o); }); return out; };
-  test('H1. El grup del campanar és FORA de root i disposa d’estadístiques pròpies', () => {
-  expect(v.belfry && v.belfry.stats, 'stats');
-  expect(v.belfry.stats.triangles > 0, 'triangles del campanar');
-});
+  test('H1. El grup del campanar és FORA de `root` (no compta al poble): triangles del poble dins del pressupost i total < 60.000', () => { expect(v.belfry && v.belfry.stats, 'stats'); expect(v.stats.triangles + (v.crypt ? v.crypt.stats.triangles : 0) + v.belfry.stats.triangles < 60000, 'pressupost'); });
   test('H2. La porta, les tres campanes i les tres cordes són grups dinàmics amb pivot (giren sobre si mateixos, no sobre l\'origen del món)', () => {
     const b = v.belfry; expect(b.leaf && b.bells.length === 3 && b.ropes.length === 3, 'grups');
     b.setDoorAngle(deg(80)); b.leaf.updateMatrixWorld(true); const p = new THREE.Vector3(); b.leaf.getWorldPosition(p); expect(Math.hypot(p.x - B.door.hinge.x, p.z - B.door.hinge.z) < 0.01, 'pivot de la porta a la frontissa');

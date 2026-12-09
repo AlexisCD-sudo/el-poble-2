@@ -468,7 +468,7 @@ test('H2. En avançar es descobreixen zones; el cementiri es veu però NO és ac
   w.setPose({ x: 11, z: -8, yaw: 0, pitch: 0, level: 0, feetY: 0 }); w.track(); m = buildMapModel(w.mapData, w.mapProgress, w.getPose(), w.flags());
   const cem = m.zones.find((z) => z.id === 'cementiri'); expect(cem && cem.accessible === false && cem.lockedNote, 'cementiri visible però tancat');
   expect(!m.zones.some((z) => z.id === 'cripta'), 'la cripta continua oculta');
-  const ctx = fakeCtx(); drawMap(ctx, m); expect(/Cementiri/.test(names(ctx.log)) && /reixa/.test(names(ctx.log)) && !/✕/.test(names(ctx.log)) && ctx.log.some((c) => c[0] === 'stroke'), 'etiqueta + creu DIBUIXADA (la font no té «✕») de no accessible');
+  const ctx = fakeCtx(); drawMap(ctx, m); expect(/Cementiri/.test(names(ctx.log)) && !/reixa/.test(names(ctx.log)) && !/bosc|Carreró/.test(names(ctx.log)) && !/✕/.test(names(ctx.log)) && ctx.log.some((c) => c[0] === 'stroke'), 'etiqueta + creu DIBUIXADA (la font no té «✕») de no accessible');
 });
 test('H3. La cripta apareix en descobrir-ne l\'existència (porta secreta oberta) i és accessible; entrar-hi la marca com a visitada', () => {
   const w = world(); stepKeyA(w); stepKeyB(w); w.setPose({ x: 0, z: -15, yaw: 0, pitch: 0, level: 0, feetY: 0 }); w.track();

@@ -1,0 +1,60 @@
+// =====================================================================
+// THE FORGOTTEN VILLAGE — COMANDAMENT (Fase R4): PlayStation / Xbox / qualsevol comandament estàndard del navegador (Gamepad API)
+// =====================================================================
+// No toca la lògica del joc: tradueix el comandament a les MATEIXES accions que el teclat i el ratolí.
+//   Estic esquerre = moure's (W A S D)          Estic dret = mirar (càmera)
+//   A / ✕ i B / ○ = interaccionar (tecla E)      Start / Options = pausa (surt del ratolí capturat, com Esc)
+//   Mode tauler de lloses: estic dret = cursor, A/✕ = agafar i deixar la llosa, B/○ = sortir (E), Y/△ = reiniciar (R)
+// El navegador només deixa capturar el ratolí amb un clic: la PRIMERA vegada cal clicar la pantalla; després de la pausa, A/✕ prova de tornar al joc.
+// Mode pur (`poll(dt, pad)`): es prova a Node sense navegador.
+// =====================================================================
+export const GP = { deadzone: 0.2, moveOn: 0.4, moveOff: 0.2, yawSpeed: 2.5, pitchSpeed: 1.7, cursorSpeed: 900, buttons: { A: 0, B: 1, X: 2, Y: 3, START: 9 } };
+
+// Zona morta radial amb reescalat (0 a la zona morta, 1 al màxim) i corba quadràtica: precisió fina al centre, giro ràpid al límit.
+export function stick(x, y, dz = GP.deadzone, curve = true) {
+  const m = Math.hypot(x, y); if (m <= dz) return [0, 0];
+  const k = Math.min(1, (m - dz) / (1 - dz)); const g = (curve ? k * k : k) / m; return [x * g, y * g];
+}
+
+export function createGamepad(h) {
+  const held = { forward: false, back: false, left: false, right: false }; const prev = {}; let dragging = false;
+  const key = (code, down) => h.key(code, down);
+  const press = (pad, i) => !!(pad.buttons[i] && (pad.buttons[i].pressed || pad.buttons[i].value > 0.5));
+  const edge = (pad, name) => { const now = press(pad, GP.buttons[name]); const was = !!prev[name]; prev[name] = now; return { down: now && !was, up: !now && was, now }; };
+  const dirKey = (name, code, on) => { const was = held[name]; if (on !== was) { held[name] = on; key(code, on); } };
+  function releaseAll() { for (const [n, c] of [['forward', 'KeyW'], ['back', 'KeyS'], ['left', 'KeyA'], ['right', 'KeyD']]) if (held[n]) { held[n] = false; key(c, false); } if (dragging) { dragging = false; h.drag(false); } }
+  const api = {
+    // Un fotograma. `pad` = objecte Gamepad (axes[], buttons[]) o null.
+    poll(dt, pad) {
+      if (!pad) { releaseAll(); return; }
+      const start = edge(pad, 'START'); const a = edge(pad, 'A'); const b = edge(pad, 'B'); const y = edge(pad, 'Y');
+      if (!h.active()) {   // ratolí lliure (portada o pausa): només intenta tornar al joc
+        releaseAll(); if (start.down || a.down) h.resume(); return;
+      }
+      if (start.down) { releaseAll(); h.pause(); return; }
+      const [lx, ly] = stick(pad.axes[0] || 0, pad.axes[1] || 0, GP.deadzone, false); const [rx, ry] = stick(pad.axes[2] || 0, pad.axes[3] || 0); const mode = h.slab();
+      if (mode === 'off') {
+        const on = (isHeld, v, neg) => (neg ? (isHeld ? v < -GP.moveOff : v < -GP.moveOn) : (isHeld ? v > GP.moveOff : v > GP.moveOn));
+        dirKey('forward', 'KeyW', on(held.forward, ly, true)); dirKey('back', 'KeyS', on(held.back, ly, false)); dirKey('left', 'KeyA', on(held.left, lx, true)); dirKey('right', 'KeyD', on(held.right, lx, false));
+        if (rx || ry) h.look(rx * GP.yawSpeed * dt, ry * GP.pitchSpeed * dt);
+        if (a.down || b.down) { key('KeyE', true); key('KeyE', false); }
+      } else {
+        releaseAll();
+        if (mode === 'on') {
+          if (rx || ry || lx || ly) h.cursor((rx + lx) * GP.cursorSpeed * dt, (ry + ly) * GP.cursorSpeed * dt);
+          if (a.down) { dragging = true; h.drag(true); } if (a.up && dragging) { dragging = false; h.drag(false); }
+          if (y.down) { key('KeyR', true); key('KeyR', false); }
+        }
+        if (b.down) { key('KeyE', true); key('KeyE', false); }
+      }
+    },
+    // Bucle propi amb requestAnimationFrame (només al navegador).
+    start(win = typeof window !== 'undefined' ? window : null) {
+      if (!win || !win.navigator || !win.navigator.getGamepads) return false;
+      let last = (win.performance || Date).now();
+      const loop = () => { const t = (win.performance || Date).now(); const dt = Math.min(0.1, (t - last) / 1000); last = t; let pad = null; try { for (const p of win.navigator.getGamepads() || []) if (p && p.connected) { pad = p; break; } } catch (e) { pad = null; } api.poll(dt, pad); win.requestAnimationFrame(loop); };
+      win.requestAnimationFrame(loop); return true;
+    },
+  };
+  return api;
+}

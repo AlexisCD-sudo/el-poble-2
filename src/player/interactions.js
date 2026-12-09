@@ -29,9 +29,9 @@ export function canInteractSpatially(spec, tx, tz, px, pz, dirX, dirZ, view) {
   const vx = tx - px; const vz = tz - pz;
   const d = Math.hypot(vx, vz);
   if (d > spec.maxDistance) return false;
-  if (d > 0.05) {
+  if (d > (spec.nearFree || 0.05)) {   // R3: de prop (nearFree) no cal mirar el punt exacte: com més a prop millor
     const dl = Math.hypot(dirX, dirZ) || 1;
-    if ((vx * dirX + vz * dirZ) / (d * dl) < spec.coneCos) return false;
+    const cv = (vx * dirX + vz * dirZ) / (d * dl); if (cv < (d <= (spec.nearFree || 0) ? Math.min(spec.coneCos, 0.05) : spec.coneCos)) return false;   // R3: de prop n'hi ha prou amb no donar-li l'esquena
   }
   if (v.occluders && v.occluders.length && segmentBlocked(px, pz, tx, tz, v.occluders, v.level)) return false;
   return true;
@@ -68,7 +68,7 @@ export function pickTarget(targets, px, pz, dirX, dirZ, view) {
     if (d > t.range) continue;
     if (t.facing && d > 0.05) {
       const cos = (vx * dx + vz * dz) / d;
-      if (cos < t.facing) continue;
+      if (cos < (d <= (t.nearFree || 0) ? Math.min(t.facing, 0.05) : t.facing)) continue;
     }
     const score = d - (t.priority || 0);
     if (score < bestScore - 1e-9 || (Math.abs(score - bestScore) <= 1e-9 && best && t.id < best.id)) { best = t; bestScore = score; }

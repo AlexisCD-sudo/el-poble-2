@@ -87,9 +87,10 @@ function cross(ctx, x, y, r = 7) {
 }
 
 function label(ctx, bounds, z, scale) {
+  const base = z.label !== undefined ? z.label : z.name; if (!base) return;   // R2: mapa minimalista: etiquetes curtes; sense etiqueta als carrerons ni al bosc
   const r = z.rects[0]; const [cx, cy] = toCanvas(bounds, (r.xMin + r.xMax) / 2, (r.zMin + r.zMax) / 2, scale);
   ctx.fillStyle = INK; ctx.textAlign = 'center'; ctx.font = `${TEXT_MIN}px ${FONT_PIXEL}`;
-  const text = z.accessible || !z.lockedNote ? z.name : `${z.name} (${z.lockedNote})`;
+  const text = base;   // el «(reixa tancada)» ja no s'escriu: la trama i la creu ja ho diuen
   const lines = wrapLabel(text); const LH = 22; const y0 = cy + (z.kind === 'church' ? -2 : 4) - ((lines.length - 1) * LH) / 2;
   lines.forEach((ln, i) => halo(ctx, ln, cx, y0 + i * LH));
   if (!z.accessible) cross(ctx, cx, y0 + (lines.length - 1) * LH + 16);
@@ -118,7 +119,7 @@ export function drawPlayer(ctx, bounds, p, scale) {
 export function drawMap(ctx, model, opts = {}) {
   const scale = opts.scale || MAP_SCALE; const { w, h } = mapSize(model.bounds, scale);
   parchment(ctx, w, h);
-  ctx.fillStyle = INK; ctx.textAlign = 'left'; ctx.font = `30px ${FONT_PIXEL}`; ctx.fillText('El Poble', 20, 38);
+  ctx.fillStyle = INK; ctx.textAlign = 'right'; ctx.font = `30px ${FONT_PIXEL}`; ctx.fillText('El Poble', w - 18, h - 18);   // R3: a baix a la dreta (a dalt a l'esquerra tapava la cripta)
   compass(ctx, w);
   const order = ['road', 'plaza', 'forest', 'cemetery', 'house', 'church', 'crypt'];
   const zones = [...model.zones].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));

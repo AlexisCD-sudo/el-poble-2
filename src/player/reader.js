@@ -32,8 +32,8 @@ export function createReader(defs = [], { onRead } = {}) {
 // Objectius d'interacció (el mateix format que els de puzzle.js): proximitat, mirada, mateix pis i cap paret pel mig.
 export function readTargets(reader, coneCos) {
   return reader.defs.map((d) => ({
-    id: `READ-${d.id}`, x: d.interact.x, z: d.interact.z, range: d.interact.range, facing: d.interact.facing, priority: 0.3,
-    spatial: { maxDistance: d.interact.range, coneCos, level: 0, baseY: 0, maxDy: DOOR_INTERACTION.maxDy },
+    id: `READ-${d.id}`, x: d.interact.x, z: d.interact.z, range: d.interact.range, facing: d.interact.facing, priority: 0.3, nearFree: 1.1,
+    spatial: { maxDistance: d.interact.range, nearFree: 1.1, coneCos, level: 0, baseY: 0, maxDy: DOOR_INTERACTION.maxDy },
     prompt: () => (reader.current() && reader.current().id === d.id ? 'E - tancar la lectura' : d.prompt),
     use: () => { reader.open(d.id); return { read: d.id }; },
   }));

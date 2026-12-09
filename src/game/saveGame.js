@@ -139,6 +139,10 @@ export function validateSave(data, defs) {
   const bel = st.belfry; let belOk = true;
   if (bel !== undefined && defs.BELFRY && (!isObj(bel) || typeof bel.doorOpen !== 'boolean' || typeof bel.solved !== 'boolean')) { bad('campanar invàlid'); belOk = false; }
 
+  // clavegueres (Fase R): camp opcional (partides anteriors = cap roda, porta gran tancada). defs.SEWER = { validate(state) → errors[], zone(x, z) → bool, vault, doorX }
+  const sew = st.sewer; let sewOk = true;
+  if (sew !== undefined && defs.SEWER) { const se = defs.SEWER.validate(sew); if (se.length) { for (const m of se) bad(m); sewOk = false; } }
+
   // coherència entre peces (només si l'estructura bàsica és correcta)
   if (errors.length === 0) {
     const inv = new Set(st.inventory); const taken = new Set(st.taken);
@@ -172,9 +176,16 @@ export function validateSave(data, defs) {
       const T = defs.BELFRY.tower.interior;
       if (!doorOpen && pl && pl.x > T.xMin && pl.x < T.xMax && pl.z > T.zMin && pl.z < T.zMax) errors.push('jugador dins el campanar amb la porta tancada');
     }
+    if (defs.SEWER && sewOk) {
+      const inZone = !!(pl && defs.SEWER.zone(pl.x, pl.z) && pl.level === -1); const progress = !!(sew && (sew.collected.length || sew.placed.length || sew.open));
+      const belOpen = !!(bel && bel.doorOpen);
+      if ((inZone || progress) && !belOpen) errors.push('clavegueres sense la porta del campanar oberta');
+      const V = defs.SEWER.vault;
+      if (V && pl && !(sew && sew.open) && pl.x < defs.SEWER.doorX && pl.x > V.xMin && pl.z > V.zMin && pl.z < V.zMax) errors.push('jugador a la sala buida amb la porta gran tancada');
+    }
     const crypticProgress = cr.solved || cr.keyTaken || cr.sarc !== 'locked' || cr.discTurns.some((t) => t > 0);
     if (crypticProgress && sd.state !== 'open') errors.push('progrés a la cripta amb la porta secreta tancada');
-    if (pl && pl.level === -1 && sd.state !== 'open') errors.push('jugador a la cripta amb la porta secreta tancada');
+    if (pl && pl.level === -1 && sd.state !== 'open' && !(defs.SEWER && defs.SEWER.zone(pl.x, pl.z))) errors.push('jugador a la cripta amb la porta secreta tancada');   // Fase R: les clavegueres són nivell −1 sense passar per la cripta
     const up = defs.levelSplit; const down = defs.levelSplitDown;       // 1,4 i −1,4 m: la mateixa regla que floors.levelFor()
     if (pl && pl.level === 1 && !(pl.feetY > up - 1e-6)) errors.push('nivell 1 amb alçada de peus incoherent');
     if (pl && pl.level === -1 && !(pl.feetY < down + 1e-6)) errors.push('nivell −1 amb alçada de peus incoherent');

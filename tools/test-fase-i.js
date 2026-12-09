@@ -141,7 +141,7 @@ const D = (id) => NARRATIVE_DOCS.find((d) => d.id === id);
 // ===== F. Integració i no-regressió =====
 { const m = read('src/main.js'); const v = read('src/world/village.js');
   ok(m.split('\n').length < 1000, 'F1 main.js < 1000 línies');
-  ok(/narrative: \{ defs: NARRATIVE_DOCS, onRead: \(id\) => documents\.discover\(id\) \}/.test(m) && /readView\.show\(gameplay\.reader\.current\(\)\)/.test(m) && /gameplay\.reader\.close\(\)/.test(m), 'F2 main.js connecta documents, vista de lectura i pausa');
+  ok(/narrative: \{ defs: (\[\.\.\.withNarrativeOverrides\(NARRATIVE_DOCS\), \.\.\.sewer\.docs\]|\[\.\.\.NARRATIVE_DOCS, \.\.\.sewer\.docs\]|NARRATIVE_DOCS), onRead: \(id\) => documents\.discover\(id\) \}/.test(m) && /readView\.show\(gameplay\.reader\.current\(\)\)/.test(m) && /gameplay\.reader\.close\(\)/.test(m), 'F2 main.js connecta documents, vista de lectura i pausa');
   ok(/buildNarrativeProps\(mats, scene\)/.test(v) && /narrative\.dispose\(\)/.test(v), 'F3 village.js construeix i destrueix els papers (grup fora de `root`)');
   ok(!/new THREE\.PointLight/.test(read('src/world/narrativeDocs.js')), 'F4 cap llum nova');
   const lay = read('src/world/layout.js'); ok(!/narrative|NARRATIVE|doc-/i.test(lay), 'F5 layout.js no s\'ha tocat (res de documents)');

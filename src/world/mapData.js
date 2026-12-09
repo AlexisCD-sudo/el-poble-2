@@ -25,22 +25,22 @@ export function buildMapData(layout) {
   const church = b('CH-N'); const tower = b('CH-T');
   const gateZ = layout.GATE.center.z;
   const zones = [
-    { id: 'entrada', name: 'Camí d\'entrada', kind: 'road', rects: [{ xMin: -2, xMax: 2, zMin: 9, zMax: gateZ }], reveal: 'start', accessible: true },
-    { id: 'bosc', name: 'Entrada del bosc', kind: 'forest', rects: [{ xMin: -9, xMax: 9, zMin: gateZ + 0.4, zMax: gateZ + 9 }], reveal: 'start', accessible: false, lockedNote: 'reixa tancada' },
+    { id: 'entrada', name: 'Camí d\'entrada', label: 'Entrada', kind: 'road', rects: [{ xMin: -2, xMax: 2, zMin: 9, zMax: gateZ }], reveal: 'start', accessible: true },
+    { id: 'bosc', name: 'Entrada del bosc', label: '', kind: 'forest', rects: [{ xMin: -9, xMax: 9, zMin: gateZ + 0.4, zMax: gateZ + 9 }], reveal: 'start', accessible: false, lockedNote: 'reixa tancada' },
     { id: 'placa', name: 'Plaça', kind: 'plaza', rects: [R(layout.PLAZA.bounds)], reveal: { distance: 24 }, accessible: true },
     { id: 'esglesia', name: 'Església', kind: 'church', rects: [fp(church), fp(tower)], inside: [R(church.visual.interior.footprint)], reveal: { distance: 20 }, accessible: true },
-    { id: 'casa-oest', name: 'Casa oest', kind: 'house', rects: [fp(b('HA'))], inside: [R(b('HA').visual.interior.footprint)], reveal: { distance: 16 }, accessible: true },
-    { id: 'casa-est', name: 'Casa est', kind: 'house', rects: [fp(b('HB'))], inside: [R(b('HB').visual.interior.footprint)], reveal: { distance: 16 }, accessible: true },
-    { id: 'casa-gran', name: 'Casa gran', kind: 'house', rects: [fp(b('HC'))], inside: [R(b('HC').visual.interior.footprint)], reveal: { distance: 16 }, accessible: true },
-    { id: 'carrer-oest', name: 'Carreró de l\'oest', kind: 'road', rects: [{ xMin: -15, xMax: -7, zMin: -3, zMax: -1 }], reveal: { distance: 12 }, accessible: true },
-    { id: 'carrer-est', name: 'Carreró de l\'est', kind: 'road', rects: [{ xMin: 7, xMax: 15, zMin: -9, zMax: -7 }], reveal: { distance: 12 }, accessible: true },
+    { id: 'casa-oest', name: 'Casa oest', label: 'Casa', kind: 'house', rects: [fp(b('HA'))], inside: [R(b('HA').visual.interior.footprint)], reveal: { distance: 16 }, accessible: true },
+    { id: 'casa-est', name: 'Casa est', label: 'Casa', kind: 'house', rects: [fp(b('HB'))], inside: [R(b('HB').visual.interior.footprint)], reveal: { distance: 16 }, accessible: true },
+    { id: 'casa-gran', name: 'Casa gran', label: 'Casa gran', kind: 'house', rects: [fp(b('HC'))], inside: [R(b('HC').visual.interior.footprint)], reveal: { distance: 16 }, accessible: true },
+    { id: 'carrer-oest', name: 'Carreró de l\'oest', label: '', kind: 'road', rects: [{ xMin: -15, xMax: -7, zMin: -3, zMax: -1 }], reveal: { distance: 12 }, accessible: true },
+    { id: 'carrer-est', name: 'Carreró de l\'est', label: '', kind: 'road', rects: [{ xMin: 7, xMax: 15, zMin: -9, zMax: -7 }], reveal: { distance: 12 }, accessible: true },
     { id: 'cementiri', name: 'Cementiri', kind: 'cemetery', rects: [R(layout.CEM_AREA.clos), R(layout.CEM_AREA.vestibule)], reveal: { distance: 10 }, accessible: false, lockedNote: 'reixa tancada' },
     {
       id: 'cripta', name: 'Cripta', kind: 'crypt',
       rects: [...layout.CRYPT_FLOORS.slabs.map((s) => R(s.rect)), R(layout.CRYPT.shaft.outer)], reveal: 'crypt', accessible: false, level: -1,
     },
   ];
-  const w = { xMin: -18, xMax: 31, zMin: -38, zMax: 38 };
+  const w = { xMin: -16.5, xMax: 29.5, zMin: -37, zMax: 38.6 };   // R2: marges més ajustades (el mapa ocupa més del quadre)
   return { zones, bounds: w, byId: Object.fromEntries(zones.map((z) => [z.id, z])) };
 }
 
@@ -91,7 +91,7 @@ export function buildMapModel(data, progress, pose, flags = {}) {
   for (const z of data.zones) {
     if (!progress.discovered(z.id)) continue; // no s'insinua res de les zones no descobertes
     zones.push({
-      id: z.id, name: z.name, kind: z.kind, rects: z.rects.map(R),
+      id: z.id, name: z.name, label: z.label, kind: z.kind, rects: z.rects.map(R),
       status: progress.visited(z.id) ? 'visited' : 'known',
       accessible: zoneAccessible(z, flags), lockedNote: z.lockedNote || '',
     });

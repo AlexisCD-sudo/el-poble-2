@@ -76,14 +76,15 @@ import { SYMBOL_CELLS, SYMBOL_ATLAS_SIZE, paintSymbols } from './cryptSymbols.js
 import { WORLD_TEXT } from './worldText.js';   // Fase D.6: textos del món en Pixel Monastery Script (mapes de bits generats)
 import { MAUSOLEUM, SLAB_PUZZLE, SLAB_MURAL, BELL_RELIEF } from './mausoleumData.js';
 import { CRYPT_BRAZIERS, BRAZIER, BELFRY_SCONCE } from './lightPoints.js';
-import { NARRATIVE_DOCS } from './narrativeDocs.js';
+import { NARRATIVE_DOCS } from './narrativeDocs.js'; import { withNarrativeOverrides } from './narrativeOverrides.js';
 import { CHEST_LID } from './chestLid.js';   // Fase H
 import { MATERIALS_V2_ENABLED, REFINE, tuneLight } from './artDirection.js';   // Fase K: direcció artística PS2 (interruptor ?art=legacy)
 import { refineTexture } from './textureRefine.js';
 import { FOREST_RING } from './forestRingData.js';
 import { KINDS, RING, treeParams, cellKey } from './forestRing.js';   // Fase N: anell de bosc al voltant del poble
 import { PAINTERS_V2, SIZES_V2, withCobbleAging, isIronTint, paintSheet, PAPER, PAPER_KEYS } from './materialArt.js';   // Fase M: pintors nous de pedra, teulada, fusta, terra, metall i empedrat envellit
-import { BELFRY, holeSector, deg, stairTotalDeg } from './belfryData.js';   // Fase F: campanar buit, escala de cargol i sala de les campanes   // Fase E: interior del mausoleu, tauler de lloses i cambra
+import { BELFRY, holeSector, deg, stairTotalDeg } from './belfryData.js';
+import { SEWER, SEWER_AREAS, SEWER_WALLS, SEWER_PROPS, SEWER_LIGHTS, SEWER_DOCS, GEARS, BIG_DOOR, BELL_GATE, ALTAR_TOP, downHole } from './sewerData.js';   // Fase R: clavegueres   // Fase F: campanar buit, escala de cargol i sala de les campanes   // Fase E: interior del mausoleu, tauler de lloses i cambra
 import { SYMBOL_BITMAPS } from './cryptSymbols.js';
 
 const EPS = 1e-9;
@@ -122,6 +123,14 @@ function jit(hex, amount, rnd) {
 // `painter(px, w, h)` dibuixa amb px(x, y, 0xRRGGBB, alfa). Les coordenades
 // donen la volta (textura repetible). Sense <canvas> (p. ex. en Node) retorna
 // null i el poble es fa amb colors plans.
+// R2: cartell del campanar («<-- CAMPANES» / «--> CLAVEGUERES») amb una font de píxels de 3x5 pròpia (sense cap «0»; no depèn de cap font externa)
+const SIGN_FONT = { A: '010101111101101', C: '011100100100011', E: '111100110100111', G: '011100101101011', L: '100100100100111', M: '101111111101101', N: '110101101101101', P: '110101110100100', R: '110101110101101', S: '011100010001110', U: '101101101101111', V: '101101101101010', '-': '000000111000000', '<': '001010100010001', '>': '100010001010100', ' ': '000000000000000' };
+function paintSewerSign(px, w, h) {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) px(x, y, ((x * 7 + y * 13) % 5 === 0) ? 0x4a3a28 : 0x56442f);   // fusta fosca
+  for (let x = 0; x < w; x++) { px(x, 0, 0x2a2016); px(x, h - 1, 0x2a2016); }
+  const line = (txt, y0) => { let x0 = 2; for (const ch of txt) { const g = SIGN_FONT[ch] || SIGN_FONT[' ']; for (let i = 0; i < 15; i++) if (g[i] === '1') px(x0 + (i % 3), y0 + Math.floor(i / 3), 0xd8c9a0); x0 += 4; } };
+  line('<-- CAMPANES', 3); line('--> CLAVEGUERES', 11);
+}
 function makeTexture(w, h, painter, refineKey) {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
   const canvas = document.createElement('canvas');
@@ -705,6 +714,7 @@ function createTextures(enabled) {
   t.cobble = makeTexture(128, 128, v2 ? withCobbleAging(paintCobble) : paintCobble, 'cobble'); // 8 m per rajola (16 px/m)
   t.metal = v2 ? makeTexture(S2.metal, S2.metal, PAINTERS_V2.metal) : null;
   for (const k of PAPER_KEYS) t['paper_' + k] = makeTexture(PAPER.kinds[k].w, PAPER.kinds[k].h, (px, w, h) => paintSheet(k, px, w, h));   // Fase N: papers i cartes (independents de ?art)
+  t.sewerSign = makeTexture(64, 20, paintSewerSign);
   t.ivy = makeTexture(32, 64, paintIvy);
   t.moss = makeTexture(32, 16, paintMoss);
   t.grass = makeTexture(16, 16, paintGrass);
@@ -775,6 +785,7 @@ function createMaterials(tex) {
     plainD: lam({ side: THREE.DoubleSide }),       // ferro i peces buides (dues cares)
     facade: lam({ map: tex.facade }),   // Fase M.1: cossos de paret de cases i església (gris llis, sense carreus); `stone` queda per a sòcols, cantoneres, murs i paviments
     ...Object.fromEntries(PAPER_KEYS.map((k) => ['paper_' + k, lam({ map: tex['paper_' + k], alphaTest: 0.5, side: THREE.DoubleSide })])),   // Fase N: papers i cartes (l'alfa de la textura talla cantonades i vores)
+    sewerSign: lam({ map: tex.sewerSign }),
     metal: lam({ map: tex.metal, side: THREE.DoubleSide }),   // Fase M: ferro amb òxid/picat (el Builder hi redirigeix els tints de ferro de 'plainD'; sense textura = plainD)
     glass: lam({}),                                // vidres de finestra: sempre foscos
     // Vidre de les finestres reals (Fase C): translúcid (12 %), sense escriure profunditat: es veu l'exterior a través seu.
@@ -1829,7 +1840,10 @@ function buildTower(group, mats, building, seed) {
   if (nave) b.box('facade', { xMin: bodyXMax, xMax: fp.xMax, yMin: nave.visual.eaveHeight, yMax: bodyH, zMin: fp.zMin, zMax: fp.zMax + TOWER.southBump }, st.wall);
   b.box('stone', { xMin: fp.xMin - 0.1, xMax: fp.xMax + 0.1, yMin: bodyH - 0.25, yMax: bodyH, zMin: fp.zMin - 0.1, zMax: fp.zMax + 0.1 }, 0xe6e6ee);
   // Socle: si la nau és adossada, s'atura a la seva cara exterior (no pot sobresortir dins l'interior).
-  b.box('stone', { xMin: fp.xMin - 0.07, xMax: nave ? bodyXMax : fp.xMax + 0.07, yMin: 0, yMax: 0.6, zMin: fp.zMin - 0.07, zMax: fp.zMax + 0.07 }, 0x8f9482);
+  // R2: el sòcol és un anell (4 caixes) i NO un bloc massís: així no tapa el forat de baixada ni l'interior.
+  { const I = BELFRY.tower.interior, X1 = nave ? bodyXMax : fp.xMax + 0.07, X0 = fp.xMin - 0.07, Z0 = fp.zMin - 0.07, Z1 = fp.zMax + 0.07;
+    for (const r of [{ xMin: X0, xMax: X1, zMin: Z0, zMax: I.zMin }, { xMin: X0, xMax: X1, zMin: I.zMax, zMax: Z1 }, { xMin: X0, xMax: I.xMin, zMin: I.zMin, zMax: I.zMax }, ...(X1 > I.xMax ? [{ xMin: I.xMax, xMax: X1, zMin: I.zMin, zMax: I.zMax }] : [])])
+      b.box('stone', { ...r, yMin: 0, yMax: 0.6 }, 0x8f9482); }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) { // pinacles de cantonada
     const pin = new THREE.ConeGeometry(0.22, 0.55, 4).rotateY(Math.PI / 4);
     b.add('stone', pin, sx > 0 ? fp.xMax - 0.15 : fp.xMin + 0.15, bodyH + 0.275, sz > 0 ? fp.zMax - 0.15 : fp.zMin + 0.15, { tint: 0xd8dae2 });
@@ -1950,7 +1964,16 @@ function buildBelfryInterior(mats, parent) {
   const stairH = (th) => { const d = th - S.startDeg; return d < 0 || d > total ? null : (d / total) * top; };
 
   // terra de la planta baixa
-  b.box('stone', { xMin: I.xMin, xMax: I.xMax, yMin: 0, yMax: 0.03, zMin: I.zMin, zMax: I.zMax }, jit(0x565c66, 0.04, r));
+  // Fase R: el terra de la planta baixa té un forat (sector φ −181,6° → −10°, a sobre de la rampa que baixa a les clavegueres)
+  {
+    const sh = new THREE.Shape(); sh.moveTo(I.xMin, -I.zMin); sh.lineTo(I.xMax, -I.zMin); sh.lineTo(I.xMax, -I.zMax); sh.lineTo(I.xMin, -I.zMax);
+    const dh = downHole(B); const hp = new THREE.Path(); const N = 18; const ro = S.rOut - 0.01;
+    for (let k = 0; k <= N; k++) { const a = deg(dh.fromDeg + (dh.spanDeg * k) / N); const px = S.cx + ro * Math.cos(a); const py = -(S.cz + ro * Math.sin(a)); if (k === 0) hp.moveTo(px, py); else hp.lineTo(px, py); }
+    for (let k = N; k >= 0; k--) { const a = deg(dh.fromDeg + (dh.spanDeg * k) / N); hp.lineTo(S.cx + S.rIn * Math.cos(a), -(S.cz + S.rIn * Math.sin(a))); }
+    sh.holes.push(hp);
+    const fg = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: false, curveSegments: 4 }); fg.rotateX(-Math.PI / 2); scaleUV(fg, 1 / TILE.stone);
+    b.add('stone', fg, 0, 0, 0, { tint: jit(0x565c66, 0.04, r) });
+  }
   // paret interior circular (r = rOut), des de terra fins al forjat; oberta a l'arc de la porta (±35° de l'est)
   {
     const SEG = 32; const pos = []; const uv = []; const idx = [];
@@ -2028,6 +2051,9 @@ function buildBelfryInterior(mats, parent) {
     const a = deg(best.th); const g = new THREE.PlaneGeometry(0.5, 0.8).rotateX(-Math.PI / 2);
     b.add('moonPatch', g, S.cx + midR * Math.cos(a), best.h + 0.0, S.cz + midR * Math.sin(a), { rotY: -a });
   }
+  // R2: cartell de dues línies a la paret oest de la planta baixa (es veu en entrar per la porta): «<-- campanes» a dalt, «--> clavegueres» a baix
+  b.box('wood', { xMin: I.xMin, xMax: I.xMin + 0.05, yMin: 2.6, yMax: 3.15, zMin: -11.4, zMax: -10.2 }, 0x3a2e20);
+  b.add('sewerSign', new THREE.PlaneGeometry(1.12, 0.35), I.xMin + 0.056, 2.875, -10.8, { tint: 0xffffff, rotY: Math.PI / 2 });
   b.finish();
 
   // ---- campanes (grups dinàmics que giren al voltant de la biga, eix Z) ----
@@ -2082,6 +2108,219 @@ function buildBelfryInterior(mats, parent) {
     stats: { meshes: (() => { let n = 0; root.traverse((o) => { if (o.isMesh) n += 1; }); return n; })(), triangles: Math.round(tris) },
     dispose() { disposables.forEach((d) => d.dispose()); root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); root.removeFromParent(); },
   };
+}
+
+// ---------------------------------------------------------------------
+// FASE R — CLAVEGUERES (geometria). Dades a src/world/sewerData.js; lògica a src/player/sewer.js.
+// Dos grups FORA de `root` (com la cripta): `shaft` (els graons de baixada i la paret del pou: sempre visible, perquè es veu pel forat del terra del campanar)
+// i `tunnels` (túnels i sales: només es dibuixa quan el jugador és sota terra). Tot és estàtic llevat de la porta gran, les rodes i els seus forats.
+// ---------------------------------------------------------------------
+function sewerGear(parent, mats, seed, g, flat, iron) {   // roda dentada de bronze: cos, cercle central i dents. `flat` = estirada (a l'altar); si no, de cara (al forat de la porta)
+  const grp = makeGroup(`Gear-${g.id}`, g.id); const b = new Builder(grp, mats, seed); const r = g.radius;
+  b.add('plainD', new THREE.CylinderGeometry(r * 0.82, r * 0.82, 0.035, 12), 0, 0, 0, { tint: iron ? 0x4a4d56 : 0x9a7a3a });
+  b.add('plainD', new THREE.CylinderGeometry(r * 0.28, r * 0.28, 0.05, 8), 0, 0, 0, { tint: iron ? 0x2c2e34 : 0x6a4e22 });
+  for (let i = 0; i < g.teeth; i++) {
+    const a = (i / g.teeth) * Math.PI * 2;
+    b.add('plainD', new THREE.BoxGeometry(r * 0.3, 0.035, r * 0.34), Math.cos(a) * r * 0.92, 0, Math.sin(a) * r * 0.92, { tint: iron ? 0x5a5d68 : 0xa88444, rotY: -a });
+  }
+  b.finish();
+  if (!flat) grp.rotation.z = Math.PI / 2;      // eix cap a +X (cap a la sala)
+  markDynamic(grp); parent.add(grp);
+  return grp;
+}
+
+function buildSewer(mats, parent) {
+  const S = SEWER; const B = BELFRY; const St = B.stair; const FY = S.floorY; const CY = S.ceilY;
+  const root = makeGroup('Sewer', 'SEW'); const shaft = makeGroup('SewerShaft', 'SEW-SHAFT'); const tunnels = makeGroup('SewerTunnels', 'SEW-TUNNELS');
+  root.add(shaft); root.add(tunnels);
+  const flames = [];
+  // ----- el pou de l'escala (sota terra) -----
+  {
+    const b = new Builder(makeGroup('SewerShaftStatic', 'SEW-SHAFT-S'), mats, 9801); shaft.add(b.group); const r = b.rnd;
+    const stepDeg = S.down.totalDeg / S.down.steps; const len = St.rOut + 0.05 - 0.12; const stepR = (0.12 + St.rOut + 0.05) / 2;
+    for (let i = 0; i < S.down.steps; i++) {
+      const th = St.startDeg - (i + 0.5) * stepDeg; const h = -((i + 0.5) / S.down.steps) * S.down.depth; const a = deg(th);
+      b.add('stoneWorn', texBox(len, 0.25 + r() * 0.06, 0.4, TILE.stoneWorn, r), St.cx + stepR * Math.cos(a), h - 0.14, St.cz + stepR * Math.sin(a), { rotY: -a, tint: jit(0x7a7f89, 0.12, r) });
+    }
+    // paret circular sota terra (r = rOut), tancada tot al voltant tret de la sortida al túnel (a l'alçada del túnel)
+    const SEG = 32; const pos = []; const uv = []; const idx = []; let n = 0; const top = 0; const bot = FY - 0.3;
+    for (let i = 0; i < SEG; i++) {
+      const a0 = (i / SEG) * 360; const a1 = ((i + 1) / SEG) * 360; const mid = (a0 + a1) / 2;
+      const gap = mid > S.exitGapDeg.from && mid < S.exitGapDeg.to;
+      const y0 = gap ? CY : bot;
+      const p = (a, y) => [St.cx + St.rOut * Math.cos(deg(a)), y, St.cz + St.rOut * Math.sin(deg(a))];
+      pos.push(...p(a0, y0), ...p(a1, y0), ...p(a1, top), ...p(a0, top));
+      const arc = (St.rOut * Math.PI * 2) / SEG; uv.push(0, 0, arc / TILE.stoneWorn, 0, arc / TILE.stoneWorn, (top - y0) / TILE.stoneWorn, 0, (top - y0) / TILE.stoneWorn);
+      idx.push(n, n + 1, n + 2, n, n + 2, n + 3); n += 4;
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    b.add('stoneWorn', g, 0, 0, 0, { tint: jit(0x6a707c, 0.03, r) });
+    b.add('stoneWorn', scaleUV(new THREE.CylinderGeometry(St.newel.radius, St.newel.radius + 0.02, -bot, 8), 1.2, -bot / TILE.stoneWorn), St.cx, bot / 2, St.cz, { tint: 0x7a808c });
+    b.add('stone', new THREE.CylinderGeometry(St.rOut + 0.1, St.rOut + 0.1, 0.3, 24), St.cx, FY - 0.15, St.cz, { tint: 0x4a4e58 });   // terra del peu de l'escala
+    // R2 (bug 3): parets i terra de tot el rectangle de la torre sota terra (abans només hi havia el cilindre: als racons i a la sortida es veia el buit)
+    { const I = B.tower.interior; const wy = { yMin: FY - 0.3, yMax: 0 }; const wt = 0x6a707c;
+      b.box('stone', { xMin: I.xMin, xMax: I.xMax, yMin: FY - 0.3, yMax: FY - 0.04, zMin: I.zMin, zMax: I.zMax }, 0x4a4e58);
+      for (const r of [{ xMin: I.xMin - 0.4, xMax: I.xMin, zMin: I.zMin - 0.4, zMax: I.zMax + 0.4 }, { xMin: I.xMax, xMax: I.xMax + 1.0, zMin: I.zMin - 0.4, zMax: I.zMax + 0.4 }, { xMin: I.xMin, xMax: I.xMax, zMin: I.zMax, zMax: I.zMax + 0.4 },
+        { xMin: I.xMin, xMax: -6.5, zMin: I.zMin - 0.4, zMax: I.zMin }, { xMin: -4.1, xMax: I.xMax, zMin: I.zMin - 0.4, zMax: I.zMin }]) b.box('stoneWorn', { ...r, ...wy }, wt); }
+    // làmpades del pou
+    for (const l of SEWER_LIGHTS.filter((q) => q.id.startsWith('SL-W'))) sewerLamp(b, l, flames, null);
+    b.finish();
+  }
+  // ----- túnels i sales -----
+  const tb = new Builder(makeGroup('SewerTunnelsStatic', 'SEW-TUN-S'), mats, 9802); tunnels.add(tb.group); const rr = tb.rnd;
+  for (const a of SEWER_AREAS) {
+    tb.box('stone', { xMin: a.xMin, xMax: a.xMax, yMin: FY - 0.25, yMax: FY, zMin: a.zMin, zMax: a.zMax }, jit(0x4e535c, 0.05, rr));       // terra
+    tb.box('stone', { xMin: a.xMin - 0.4, xMax: a.xMax + 0.4, yMin: CY, yMax: CY + 0.3, zMin: a.zMin - 0.4, zMax: a.zMax + 0.4 }, jit(0x3a3e47, 0.04, rr));   // sostre
+  }
+  for (const w of SEWER_WALLS) tb.box('stoneWorn', { xMin: w.xMin, xMax: w.xMax, yMin: FY - 0.25, yMax: CY + 0.3, zMin: w.zMin, zMax: w.zMax }, jit(0x6a707c, 0.06, rr));
+  // canal d'aigua fosca pel mig de l'eix i del túnel d'entrada (decoratiu, sense col·lisió)
+  tb.box('plainD', { xMin: -38.4, xMax: -4.9, yMin: FY, yMax: FY + 0.012, zMin: -18.2, zMax: -17.8 }, 0x16242a);
+  tb.box('plainD', { xMin: -5.7, xMax: -5.3, yMin: FY, yMax: FY + 0.012, zMin: -18.9, zMax: -13.0 }, 0x16242a);
+  // nervis de pedra del sostre cada ~6,5 m a l'eix (donen ritme: «llums cada cert tram»)
+  for (const x of [-9, -15.5, -22, -28.5, -35]) tb.box('stone', { xMin: x - 0.18, xMax: x + 0.18, yMin: CY - 0.28, yMax: CY, zMin: -19.3, zMax: -16.7 }, 0x55596a);
+  // altars, sarcòfags i pilars
+  for (const p of SEWER_PROPS) {
+    if (p.kind2 === 'pillar') { tb.add('stoneWorn', scaleUV(new THREE.CylinderGeometry(p.radius, p.radius + 0.04, CY - FY, 8), 1.4, (CY - FY) / TILE.stoneWorn), p.cx, (FY + CY) / 2, p.cz, { tint: 0x8a909c }); continue; }
+    if (p.kind2 === 'spikes') {   // R3: reixa de punxes de ferro al fons de la bifurcació tancada, amb un esquelet clavat a terra
+      const cx0 = (p.xMin + p.xMax) / 2; const cz0 = (p.zMin + p.zMax) / 2;
+      tb.box('plainD', { xMin: p.xMin, xMax: p.xMax, yMin: FY, yMax: FY + 0.05, zMin: p.zMin, zMax: p.zMax }, 0x2a2420);
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) tb.add('plainD', new THREE.ConeGeometry(0.05, 0.85 + ((i * 3 + j) % 3) * 0.08, 5), p.xMin + 0.15 + i * 0.3, FY + 0.45, p.zMin + 0.15 + j * 0.3, { tint: 0x4a4d56 });
+      const bone = 0xb6ae98;
+      tb.add('plain', new THREE.SphereGeometry(0.11, 7, 5), cx0 - 0.35, FY + 0.16, cz0, { tint: bone });
+      tb.add('plain', new THREE.BoxGeometry(0.34, 0.06, 0.26), cx0, FY + 0.12, cz0, { tint: 0xa8a08a });
+      for (let k = -2; k <= 2; k++) tb.add('plain', new THREE.BoxGeometry(0.03, 0.03, 0.34), cx0 - 0.05 + k * 0.07, FY + 0.17, cz0, { tint: bone });
+      tb.add('plain', new THREE.CylinderGeometry(0.022, 0.022, 0.5, 4).rotateZ(Math.PI / 2), cx0 + 0.42, FY + 0.1, cz0 + 0.12, { tint: bone, rotY: 0.4 });
+      tb.add('plain', new THREE.CylinderGeometry(0.022, 0.022, 0.5, 4).rotateZ(Math.PI / 2), cx0 + 0.4, FY + 0.1, cz0 - 0.12, { tint: bone, rotY: -0.3 });
+      tb.add('plainD', new THREE.ConeGeometry(0.045, 0.9, 5), cx0, FY + 0.45, cz0, { tint: 0x3a3c44 });   // estaca que el travessa
+      continue;
+    }
+    const h = p.kind2 === 'altar' ? ALTAR_TOP - FY : p.kind2 === 'basin' ? 0.55 : 0.7;
+    tb.box('stone', { xMin: p.xMin, xMax: p.xMax, yMin: FY, yMax: FY + h, zMin: p.zMin, zMax: p.zMax }, jit(0x70767f, 0.05, rr));
+    if (p.kind2 === 'basin') tb.box('plainD', { xMin: p.xMin + 0.12, xMax: p.xMax - 0.12, yMin: FY + h - 0.02, yMax: FY + h + 0.01, zMin: p.zMin + 0.12, zMax: p.zMax - 0.12 }, 0x0e1a1e);
+    else if (p.kind2 === 'sarc') tb.box('stone', { xMin: p.xMin - 0.05, xMax: p.xMax + 0.05, yMin: FY + h, yMax: FY + h + 0.12, zMin: p.zMin - 0.05, zMax: p.zMax + 0.05 }, jit(0x5c626c, 0.05, rr));
+    else tb.box('stone', { xMin: p.xMin - 0.04, xMax: p.xMax + 0.04, yMin: FY + h, yMax: FY + h + 0.05, zMin: p.zMin - 0.04, zMax: p.zMax + 0.04 }, 0x666c76);
+  }
+  // nínxols d'ossera a les parets de les sales A, B i D: caixa fosca amb un crani i un fèmur
+  const niche = (x, y, z, nx, nz) => {
+    const ry = Math.atan2(nx, nz);
+    tb.add('plain', new THREE.BoxGeometry(0.55, 0.36, 0.16), x + nx * 0.08, y, z + nz * 0.08, { tint: 0x14141a, rotY: ry });
+    tb.add('plain', new THREE.SphereGeometry(0.075, 6, 4), x + nx * 0.13 - nz * 0.1, y - 0.06, z + nz * 0.13 + nx * 0.1, { tint: 0xb6ae98 });
+    tb.add('plain', new THREE.CylinderGeometry(0.018, 0.018, 0.34, 4).rotateZ(Math.PI / 2), x + nx * 0.12, y - 0.13, z + nz * 0.12, { tint: 0xa8a08a, rotY: ry });
+  };
+  const rooms = { A: SEWER_AREAS.find((q) => q.id === 'S-A'), B: SEWER_AREAS.find((q) => q.id === 'S-B'), D: SEWER_AREAS.find((q) => q.id === 'S-D') };
+  // R2: cap nínxol davant d'una entrada (un corredor que toca la sala): abans hi havia «caixes» a l'entrada de la sala D
+  const doorway = (room, x, z) => SEWER_AREAS.some((q) => q !== room && x > q.xMin - 0.45 && x < q.xMax + 0.45 && z > q.zMin - 0.45 && z < q.zMax + 0.45);
+  for (const [k, a] of Object.entries(rooms)) {
+    const nich = (x, y, z, nx, nz) => { if (!doorway(a, x, z)) niche(x, y, z, nx, nz); };
+    for (const y of [FY + 0.6, FY + 1.15, FY + 1.7]) {
+      for (let z = a.zMin + 0.9; z < a.zMax - 0.5; z += 0.8) { nich(a.xMin, y, z, 1, 0); nich(a.xMax, y, z, -1, 0); }
+      if (k !== 'A') for (let x = a.xMin + 1.6; x < a.xMax - 1.2; x += 0.8) nich(x, y, a.zMax, 0, -1);
+    }
+  }
+  // làmpades
+  for (const l of SEWER_LIGHTS.filter((q) => !q.id.startsWith('SL-W'))) sewerLamp(tb, l, flames, SEWER_AREAS);
+  // papers i els seus suports (carta i quadern)
+  SEWER_DOCS.forEach((d, i) => { const db = new Builder(makeGroup(`SewerDoc-${d.id}`, d.id), mats, 9810 + i); if (d.support) narrativeSupport(db, d.support); if (d.dirty) for (let k = 0; k < 5; k++) db.box('plainD', { xMin: d.place.x - 0.34 + k * 0.13, xMax: d.place.x - 0.12 + k * 0.13, yMin: d.place.y - 0.011, yMax: d.place.y - 0.004, zMin: d.place.z - 0.3 + (k % 3) * 0.1, zMax: d.place.z - 0.08 + (k % 3) * 0.1 }, k % 2 ? 0x2a231a : 0x1f1a14); narrativePaper(db, d); db.finish(); tunnels.add(db.group); });
+  tb.finish();
+
+  // ----- la porta gran: marc fix + llosa que s'obre lliscant cap al nord -----
+  const D = BIG_DOOR; const dbf = new Builder(makeGroup('SewerDoorFrame', 'SEW-DOOR-F'), mats, 9820); tunnels.add(dbf.group);
+  for (const [z0, z1] of [[D.zMin - 0.45, D.zMin], [D.zMax, D.zMax + 0.45]]) dbf.box('stoneWorn', { xMin: D.x - 0.05, xMax: D.x + 0.12, yMin: FY, yMax: FY + D.height + 0.35, zMin: z0, zMax: z1 }, 0x848a96);
+  dbf.box('stoneWorn', { xMin: D.x - 0.05, xMax: D.x + 0.14, yMin: FY + D.height, yMax: FY + D.height + 0.35, zMin: D.zMin - 0.45, zMax: D.zMax + 0.45 }, 0x8a909c);
+  dbf.finish();
+  const slab = makeGroup('SewerDoorSlab', 'SEW-DOOR'); const sb = new Builder(slab, mats, 9821);
+  sb.box('stoneWorn', { xMin: D.x + 0.12, xMax: D.x + 0.26, yMin: FY, yMax: FY + D.height, zMin: D.zMin, zMax: D.zMax }, 0x6c727e);
+  for (const yy of [0.35, 1.0, 2.2]) sb.box('plainD', { xMin: D.x + 0.26, xMax: D.x + 0.285, yMin: FY + yy, yMax: FY + yy + 0.1, zMin: D.zMin + 0.05, zMax: D.zMax - 0.05 }, 0x2e2e34);   // cintes de ferro
+  const symY = D.y + 0.38;
+  D.sockets.forEach((s) => {
+    sb.add('plainD', new THREE.CylinderGeometry(0.27, 0.27, 0.05, 16).rotateZ(Math.PI / 2), D.x + 0.285, D.y, s.z, { tint: 0x0e0e12 });        // forat
+    sb.add('plainD', new THREE.CylinderGeometry(0.28, 0.28, 0.02, 16).rotateZ(Math.PI / 2), D.x + 0.27, D.y, s.z, { tint: 0x7a5e2e });   // anella de bronze
+    if (s.id === 'water') { sb.add('plainD', new THREE.ConeGeometry(0.07, 0.17, 8).rotateZ(-Math.PI / 2), D.x + 0.3, symY + 0.04, s.z, { tint: 0xc09448 }); sb.add('plainD', new THREE.SphereGeometry(0.075, 8, 6), D.x + 0.3, symY - 0.06, s.z, { tint: 0xc09448 }); }
+    else if (s.id === 'fire') { sb.add('plainD', new THREE.ConeGeometry(0.075, 0.24, 6).rotateZ(-Math.PI / 2), D.x + 0.3, symY, s.z, { tint: 0xc09448 }); sb.add('plainD', new THREE.ConeGeometry(0.04, 0.14, 6).rotateZ(-Math.PI / 2), D.x + 0.3, symY - 0.02, s.z + 0.05, { tint: 0x8a6a30 }); }
+    else { sb.add('plainD', new THREE.TorusGeometry(0.11, 0.03, 6, 14, Math.PI * 1.5).rotateY(Math.PI / 2), D.x + 0.3, symY, s.z, { tint: 0xc09448 }); }   // lluna creixent
+  });
+  sb.finish(); markDynamic(slab); tunnels.add(slab);
+  // R2: engranatges FIXOS a la llosa, lligats amb els forats: una roda de ferro dentada al voltant de cada forat, quatre rodes intermèdies i dues de grans (es mouen quan s'obre)
+  const fixedGears = []; {
+    const put = (id, z, dy, radius, teeth, dir) => { const g = sewerGear(slab, mats, 9860 + fixedGears.length, { id, radius, teeth }, false, true); g.position.set(D.x + 0.275, D.y + dy, z); fixedGears.push({ g, dir, off: fixedGears.length * 0.2 }); };
+    D.sockets.forEach((s, k) => put(`FG-RING-${k}`, s.z, 0, 0.34, 14, 1));
+    [-18.4, -17.6].forEach((z, k) => { put(`FG-UP-${k}`, z, 0.363, 0.25, 10, -1); put(`FG-DN-${k}`, z, -0.363, 0.25, 10, -1); });
+    put('FG-BIG-UP', -18.0, 0.81, 0.4, 16, 1); put('FG-BIG-DN', -18.0, -0.81, 0.4, 16, 1);
+  }
+  // R2: marca del forat buit (anell daurat que batega): indica on s'encaixarà la roda; s'amaga quan el forat té roda
+  const ghostMat = new THREE.MeshBasicMaterial({ color: 0xe0b45a, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  const ghosts = {}; D.sockets.forEach((s) => { const m = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.27, 20).rotateY(Math.PI / 2), ghostMat); m.position.set(D.x + 0.32, D.y, s.z); m.userData.dynamic = true; slab.add(m); ghosts[s.id] = m; });
+  // R2: reixa de les tres campanes (a l'entrada de la sala D): llosa de fusta amb cintes de ferro i tres campanes de bronze en relleu; s'aixeca cap al sostre
+  const gate = makeGroup('SewerBellGate', 'SEW-BELLGATE'); const gb = new Builder(gate, mats, 9870); const G = BELL_GATE; const gh = G.height;
+  gb.box('wood', { xMin: G.xMin, xMax: G.xMax, yMin: FY, yMax: FY + gh, zMin: G.zMin, zMax: G.zMax }, 0x4a3a2a);
+  for (const yy of [0.3, 1.25, 2.3]) gb.box('plainD', { xMin: G.xMin, xMax: G.xMax, yMin: FY + yy, yMax: FY + yy + 0.12, zMin: G.zMax, zMax: G.zMax + 0.03 }, 0x2e2e34);
+  gb.box('plainD', { xMin: G.xMin + 0.2, xMax: G.xMax - 0.2, yMin: FY + 2.04, yMax: FY + 2.1, zMin: G.zMax, zMax: G.zMax + 0.05 }, 0x2e2e34);   // barra de la qual pengen les campanes
+  [['small', -32.45, 0.11, 0.24], ['large', -32.0, 0.2, 0.44], ['medium', -31.55, 0.15, 0.33]].forEach(([id, bx, br, bh]) => {
+    const yc = FY + 2.04 - bh / 2 - 0.03;
+    gb.add('plainD', new THREE.CylinderGeometry(br * 0.32, br, bh, 10), bx, yc, G.zMax + 0.06, { tint: 0xb08a40 });
+    gb.add('plainD', new THREE.CylinderGeometry(br * 1.1, br * 1.1, 0.03, 10), bx, yc - bh / 2, G.zMax + 0.06, { tint: 0x8a6a30 });
+    gb.add('plainD', new THREE.SphereGeometry(br * 0.22, 6, 4), bx, yc - bh / 2 - 0.03, G.zMax + 0.06, { tint: 0x6a4e22 });
+    gb.add('plainD', new THREE.BoxGeometry(0.03, 0.05, 0.03), bx, FY + 2.03, G.zMax + 0.06, { tint: 0x2e2e34 });
+  });
+  gb.finish(); markDynamic(gate); tunnels.add(gate);
+  // R3: ensurts: ratpenat (cos i dues ales que aleteixen) i ombra humana (figura negra translúcida); només es veuen mentre dura l'ensurt
+  const batMat = new THREE.MeshBasicMaterial({ color: 0x0a0a0c }); const shMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.88, depthWrite: false });
+  const bat = new THREE.Group(); bat.name = 'SewerBat'; bat.visible = false; bat.userData.dynamic = true;
+  bat.add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 4), batMat));
+  const wings = [-1, 1].map((sd) => { const w = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.012, 0.14), batMat); const pv = new THREE.Group(); w.position.x = sd * 0.16; pv.add(w); bat.add(pv); pv.userData.sd = sd; return pv; });
+  const shadow = new THREE.Group(); shadow.name = 'SewerShadow'; shadow.visible = false; shadow.userData.dynamic = true;
+  { const body = new THREE.Mesh(new THREE.BoxGeometry(0.5, 1.3, 0.16), shMat); body.position.y = 0.75; const head = new THREE.Mesh(new THREE.SphereGeometry(0.15, 7, 5), shMat); head.position.y = 1.58; shadow.add(body, head); }
+  tunnels.add(bat, shadow);
+  // rodes: una a cada altar (visibles fins que s'agafen) i una a cada forat (visibles quan s'hi encaixen; a cada forat, la roda que s'hi ha posat)
+  const altarGears = GEARS.map((g, i) => { const grp = sewerGear(tunnels, mats, 9830 + i, g, true); grp.position.set(g.x, ALTAR_TOP + 0.07, g.z); return grp; });
+  const socketGears = {}; D.sockets.forEach((s, k) => {
+    socketGears[s.id] = GEARS.map((g, i) => { const grp = sewerGear(slab, mats, 9840 + k * 3 + i, g, false); grp.position.set(D.x + 0.3, D.y, s.z); grp.visible = false; return grp; });
+  });
+
+  // ----- llum: halos de les làmpades (sprites) -----
+  const halos = [];
+  for (const f of flames) { const sp = new THREE.Sprite(mats.glowSoft); sp.scale.set(0.9, 0.9, 1); sp.position.set(f[0], f[1], f[2]); (f[3] ? shaft : tunnels).add(sp); halos.push(sp); }
+
+  parent.add(root);
+  let tris = 0; root.traverse((o) => { if (o.isMesh) { const g = o.geometry; tris += g.index ? g.index.count / 3 : g.getAttribute('position').count / 3; } });
+  const last = { vis: null, door: -1, gate: -1, gear: [null, null, null], sock: {} };
+  return {
+    group: root, shaft, tunnels, slab, altarGears, socketGears,
+    setVisible(feetY) { const v = feetY < -0.3; if (v !== last.vis) { last.vis = v; tunnels.visible = v; } },
+    setGate(p) { if (p !== last.gate) { last.gate = p; gate.position.y = (BELL_GATE.height - 0.1) * p; } },
+    setDoor(p) { if (p !== last.door) { last.door = p; slab.position.z = -(D.zMax - D.zMin) * p; } },
+    setGearOnAltar(i, v) { if (last.gear[i] !== v) { last.gear[i] = v; altarGears[i].visible = v; } },
+    setSocket(id, gearIndex) { const key = gearIndex === null ? 'x' : gearIndex; if (last.sock[id] !== key) { last.sock[id] = key; socketGears[id].forEach((g, i) => { g.visible = i === gearIndex; }); } },
+    // Posa al dia la geometria amb l'estat de `sewer` (src/player/sewer.js) i l'alçada dels peus. Barat: només toca el que ha canviat.
+    sync(sewer, feetY) {
+      this.setVisible(feetY); this.setDoor(sewer.doorProgress()); this.setGate(sewer.gateProgress());
+      GEARS.forEach((g, i) => this.setGearOnAltar(i, !sewer.hasGear(g.id)));
+      for (const s of D.sockets) { const gid = sewer.socketGear(s.id); this.setSocket(s.id, gid ? GEARS.findIndex((q) => q.id === gid) : null); }
+      { const sc = sewer.scare(); const T = Date.now() / 1000; bat.visible = !!sc && sc.type === 'bat'; shadow.visible = !!sc && sc.type === 'shadow';
+        if (bat.visible) { bat.position.set(sc.x, sc.y + Math.sin(sc.p * 14) * 0.18, sc.z + Math.sin(sc.p * 9) * 0.1); bat.rotation.y = Math.atan2(sc.dx, sc.dz) + Math.PI / 2; for (const w of wings) w.rotation.z = Math.sin(T * 38) * 0.8 * w.userData.sd; }
+        if (shadow.visible) { shadow.position.set(sc.x, sc.y, sc.z); shadow.rotation.y = Math.atan2(sc.dx, sc.dz); shMat.opacity = 0.88 * Math.min(1, sc.p * 6, (1 - sc.p) * 6); } }
+      if (feetY < -0.3) { const t = Date.now() / 1000; for (const s of D.sockets) ghosts[s.id].visible = !sewer.socketFilled(s.id) && sewer.doorState === 'closed'; ghostMat.opacity = 0.3 + 0.2 * Math.sin(t * 3); }
+      { const pp = sewer.doorProgress(); for (const f of fixedGears) f.g.rotation.x = f.dir * pp * 6 + f.off; }
+      if (slab.children.length) { const p = sewer.doorProgress(); for (const s of D.sockets) for (const g of socketGears[s.id]) g.rotation.x = p * 6; }
+    },
+    stats: { meshes: (() => { let n = 0; root.traverse((o) => { if (o.isMesh) n += 1; }); return n; })(), triangles: Math.round(tris) },
+    dispose() { root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); root.removeFromParent(); },
+  };
+}
+
+// Làmpada de paret: placa i braç de ferro cap a la paret més propera, copa i flama emissiva. `flames` rep [x, y, z, enPou] per als halos.
+function sewerLamp(b, l, flames, areas) {
+  let wx = 0; let wz = 0;
+  if (areas) {   // direcció de la paret més propera (dins l'àrea que conté la làmpada)
+    const a = areas.find((q) => l.x > q.xMin && l.x < q.xMax && l.z > q.zMin && l.z < q.zMax);
+    if (a) { const d = [[l.x - a.xMin, -1, 0], [a.xMax - l.x, 1, 0], [l.z - a.zMin, 0, -1], [a.zMax - l.z, 0, 1]].sort((p, q) => p[0] - q[0])[0]; wx = d[1]; wz = d[2]; }
+  } else { const dx = l.x - BELFRY.stair.cx; const dz = l.z - BELFRY.stair.cz; const m = Math.hypot(dx, dz) || 1; wx = dx / m; wz = dz / m; }
+  const ry = Math.atan2(wx, wz);
+  b.add('plainD', new THREE.BoxGeometry(0.1, 0.24, 0.03), l.x + wx * 0.2, l.y - 0.05, l.z + wz * 0.2, { tint: IRON_D, rotY: ry });
+  b.add('plainD', new THREE.CylinderGeometry(0.075, 0.045, 0.12, 7), l.x + wx * 0.06, l.y - 0.2, l.z + wz * 0.06, { tint: IRON_D });
+  b.add('plainD', new THREE.BoxGeometry(0.03, 0.03, 0.17), l.x + wx * 0.12, l.y - 0.2, l.z + wz * 0.12, { tint: IRON_D, rotY: ry });
+  b.add('flame', new THREE.ConeGeometry(0.045, 0.16, 5), l.x + wx * 0.06, l.y - 0.07, l.z + wz * 0.06);
+  flames.push([l.x + wx * 0.06, l.y - 0.02, l.z + wz * 0.06, !areas]);
 }
 
 function buildBuildings(mats, parent) {
@@ -5481,7 +5720,7 @@ function narrativePaper(b, d) {
 
 function buildNarrativeProps(mats, parent) {
   const group = makeGroup('NarrativeDocs', 'NAR-DOCS');
-  NARRATIVE_DOCS.forEach((d, i) => {
+  withNarrativeOverrides(NARRATIVE_DOCS).forEach((d, i) => {
     const g = makeGroup(`Doc-${d.id}`, d.id); const b = new Builder(g, mats, 9900 + i);
     if (d.support.type === 'new') narrativeSupport(b, d.support);
     narrativePaper(b, d);
@@ -5548,6 +5787,7 @@ export function buildVillage(scene, options = {}) {
   scene.add(root);
   const mausoleum = opts.cemetery ? buildMausoleumMechanism(mats, scene) : null; // Fase E: FORA de `root` (grup propi, com la cripta): no compta al poble ni al cementiri
   const belfry = opts.belfry !== false ? buildBelfryInterior(mats, scene) : null; // Fase F: interior del campanar, FORA de `root` (no compta a stats.triangles del poble)
+  const sewer = opts.belfry !== false ? buildSewer(mats, scene) : null;           // Fase R: clavegueres (pou, túnels, sales, porta gran), FORA de `root`
   const forestRing = buildForestRing(mats, scene);                                  // Fase N: bosc al voltant del poble, FORA de `root`
   const narrative = buildNarrativeProps(mats, scene);                              // Fase I: papers i suports nous, FORA de `root` (no compta a stats.triangles)
   const crypt = opts.cemetery && opts.crypt !== false ? buildCrypt(mats, scene) : null; // Fase D.3: FORA de `root` (no compta a stats.triangles)
@@ -5573,12 +5813,14 @@ export function buildVillage(scene, options = {}) {
     cemetery: { meshes: cemMeshes, triangles: Math.round(cemTriangles) }, // Fase D.2 (inclosos al total)
     crypt: crypt ? crypt.stats : null,                                      // Fase D.3 (NO inclosos al total: grup propi)
     belfry: belfry ? belfry.stats : null,                                   // Fase F (NO inclosos al total: grup propi)
+    sewer: sewer ? sewer.stats : null,                                      // Fase R (NO inclosos al total: grup propi)
     forestRing: forestRing.stats,                                            // Fase N (NO inclòs al total: grup propi)
   };
 
   function dispose() {
     if (crypt) crypt.dispose();
     if (belfry) belfry.dispose();
+    if (sewer) sewer.dispose();
     if (mausoleum) { mausoleum.group.removeFromParent(); mausoleum.dispose(); }
     narrative.dispose(); forestRing.dispose();
     root.removeFromParent();
@@ -5595,5 +5837,5 @@ export function buildVillage(scene, options = {}) {
     setContainerProgress: furniture.handles.setContainer,
     setKeyVisible: furniture.handles.setKeyVisible,
   };
-  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, wardrobe: wardrobeDoors || { setOpen() {}, setCandle() {} }, crypt, cemeteryGate, mausoleum, belfry, dispose };
+  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, wardrobe: wardrobeDoors || { setOpen() {}, setCandle() {} }, crypt, cemeteryGate, mausoleum, belfry, sewer, dispose };
 }

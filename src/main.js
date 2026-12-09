@@ -12,10 +12,10 @@ import { installTheme, FONT_PIXEL, TEXT_MIN, PIXEL_GRID, COLORS } from './ui/the
 import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js'; import { LEGACY_WORLD, lightScale, tunedLights } from './world/artDirection.js'; import { createFlashlight } from './player/flashlight.js';   // Fase N: llanterna.   // Fase K: direcció artística PS2 (?art=legacy)
 import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (porta amb KEY-C, trencaclosques de lloses, cambra i clau)
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
-import { createBelfry } from './player/belfry.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes)
+import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
 import { BELFRY, belfryLightPlan } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
-import { createNoteView, createReadView } from './ui/noteView.js';
+import { createNoteView, createReadView } from './ui/noteView.js'; import { createSewerMapNote } from './ui/sewerMapNote.js'; import { createGamepad } from './input/gamepad.js'; import { withNarrativeOverrides } from './world/narrativeOverrides.js';
 import { createCryptSounds } from './audio/cryptSounds.js';
 import { createAudioEngine } from './audio/audioEngine.js';
 import { createAudioSystem } from './audio/audioSystem.js';
@@ -36,7 +36,7 @@ import * as LAYOUT_ALL from './world/layout.js';
 const EYE_HEIGHT = 1.7;        // Alçada dels ulls en metres
 const WALK_SPEED = 4.0;        // Velocitat de caminar (metres per segon)
 const ACCELERATION = 10.0;     // Com de ràpid s'arriba a la velocitat màxima (més alt = més àgil)
-const MOUSE_SENSITIVITY = 0.002; // Sensibilitat del ratolí
+const MOUSE_SENSITIVITY = 0.0013; // Sensibilitat del ratolí (R4: abans 0,002; més baixa = menys mareig)
 const MAP_LIMIT = 95;          // Límit del terra (el terra fa 200x200, de -100 a 100)
 const PLAYER_RADIUS = 0.35;    // Radi de col·lisió del jugador (cercle en el pla XZ)
 
@@ -388,7 +388,7 @@ window.addEventListener('pagehide', () => sky.dispose());
 // MeshLambertMaterial és més lleuger que MeshStandardMaterial:
 // ideal per a la teva AMD Radeon HD 6770M.
 const ground = new THREE.Mesh(
-  createGroundGeometry(200, [CRYPT.shaft.hole]), // Fase D.3: mateix terra 200×200, amb el forat de l'escala de la cripta
+  createGroundGeometry(200, [CRYPT.shaft.hole, BELFRY.tower.interior]), // Fase D.3: terra 200×200 amb el forat de l'escala de la cripta; Fase R: i el de l'interior del campanar (baixada a les clavegueres)
   new THREE.MeshLambertMaterial({ color: 0x2b2f38 })
 );
 ground.rotation.x = -Math.PI / 2; // El plànol és vertical per defecte; el posem horitzontal
@@ -412,7 +412,7 @@ const cemeteryGate = createCemeteryGate(colliders, CEM_GATE, CEM_GATE_MECH);
 // Fase E: el bloc sòlid del mausoleu (layout.js, intacte) se substitueix per parets, porta i envà; la porta s'obre amb KEY-C.
 const mausoleum = createMausoleum(colliders, MAUSOLEUM, SLAB_PUZZLE);
 // Fase F: el bloc sòlid del campanar (CH-T, layout.js intacte) se substitueix per parets i escala; la paret oest de la nau (CH-N-W) es parteix per deixar el pas de la porta.
-const belfry = createBelfry(colliders, BELFRY);
+const belfry = createBelfry(colliders, BELFRY); const sewer = createSewer(colliders, { B: BELFRY });   // Fase R: clavegueres (col·lisions, terra, puzle)
 
 // Porta física de l'església (D1): dues fulles que giren. Les seves col·lisions (segments)
 // s'afegeixen a la mateixa llista i es MOUEN amb les fulles; doors.js en calcula l'estat.
@@ -438,7 +438,7 @@ function syncHouseDoors() { // només toca la geometria quan l'angle ha canviat
 syncHouseDoors();
 
 // Terra i escala de la casa C (Fase C): l'alçada dels peus depèn de la posició i del nivell (src/player/floors.js).
-const floors = createFloors({ ...FLOORS, slabs: [...FLOORS.slabs, ...CRYPT_FLOORS.slabs], stairs: [...FLOORS.stairs, ...CRYPT_FLOORS.stairs], levelSplitDown: CRYPT_FLOORS.levelSplitDown, surfaces: [belfry.surface] });   // Fase F: l'escala de cargol del campanar és una superfície contínua
+const floors = createFloors({ ...FLOORS, slabs: [...FLOORS.slabs, ...CRYPT_FLOORS.slabs, ...sewer.slabs], stairs: [...FLOORS.stairs, ...CRYPT_FLOORS.stairs], levelSplitDown: CRYPT_FLOORS.levelSplitDown, surfaces: [sewer.surface, belfry.surface] });   // Fase F: l'escala de cargol del campanar és una superfície contínua
 let playerLevel = 0;      // 0 = planta baixa, 1 = pis superior, −1 = cripta (Fase D.3)
 let feetY = 0;            // alçada dels peus (la càmera és a feetY + EYE_HEIGHT, suavitzada)
 let eyeY = EYE_HEIGHT;
@@ -446,17 +446,17 @@ let eyeY = EYE_HEIGHT;
 // Línia de visió de les portes de casa: només obstacles massissos (parets, escales), no els mobles baixos.
 const doorOccluders = buildColliders({ BUILDINGS, WALLS, PROPS: [], FURNITURE: [], STAIRS }).filter((c) => c.id !== 'CH-T'); // Fase F: el campanar ja és buit (les cordes s'han de poder veure des de dins)
 const cryptOccluders = buildColliders({ BUILDINGS: [], WALLS: [], PROPS: [], CRYPT_WALLS }).filter((c) => !c.id.startsWith('CH-N-B-')); // les peces de CH-N-B no són obstacles de visió
-const gameplay = createGameplay({ KEYS, SECRET_DOOR, churchDoor, houseDoors, occluders: doorOccluders, playerRadius: PLAYER_RADIUS, crypt: { def: CRYPT, occluders: cryptOccluders }, cemeteryGate: { gate: cemeteryGate, def: CEM_GATE, mech: CEM_GATE_MECH }, mausoleum: { mau: mausoleum, occluders: mausoleum.colliders.filter((c) => c.id !== 'MAU-PEDESTAL' && c.id !== 'MAU-LEAF') }, belfry: { bel: belfry }, narrative: { defs: NARRATIVE_DOCS, onRead: (id) => documents.discover(id) } });
+const gameplay = createGameplay({ KEYS, SECRET_DOOR, churchDoor, houseDoors, occluders: doorOccluders, playerRadius: PLAYER_RADIUS, crypt: { def: CRYPT, occluders: cryptOccluders }, cemeteryGate: { gate: cemeteryGate, def: CEM_GATE, mech: CEM_GATE_MECH }, mausoleum: { mau: mausoleum, occluders: mausoleum.colliders.filter((c) => c.id !== 'MAU-PEDESTAL' && c.id !== 'MAU-LEAF') }, belfry: { bel: belfry }, narrative: { defs: [...withNarrativeOverrides(NARRATIVE_DOCS), ...sewer.docs], onRead: (id) => documents.discover(id) } }); sewer.attach(gameplay);
 const cryptVisual = village.crypt;            // geometria i animacions de la cripta (grup propi, fora del poble)
 const audioEngine = createAudioEngine({ storage: (() => { try { return window.localStorage; } catch (e) { return null; } })() });   // Fase G: un sol context d'àudio
 const samples = createSamples(audioEngine); const cryptSounds = createCryptSounds(audioEngine, { override: (n) => n === 'stone' && samples.play('portaMausoleu') });   // Fase P: sons en fitxer
-const noteView = createNoteView(CRYPT); const readView = createReadView();   // Fase I: lectura dels documents del món
+const noteView = createNoteView(CRYPT); const readView = createReadView(); const sewerMap = createSewerMapNote(readView);   // Fase I: lectura dels documents del món
 // Fase D.4: sota terra la llum ambiental passa a un to CÀLID (el de les espelmes) i una mica més alta; a la superfície no canvia res.
 const baseHemiSky = hemiLight.color.clone(); const baseHemiGround = hemiLight.groundColor.clone();
 const deepHemiSky = new THREE.Color(CRYPT.ambient.hemiSkyDeep); const deepHemiGround = new THREE.Color(CRYPT.ambient.hemiGroundDeep);
 const baseFogNear = scene.fog.near; const baseFogFar = scene.fog.far;
 const baseFogColor = scene.fog.color.clone(); const deepFogColor = new THREE.Color(CRYPT.ambient.fogColorDeep);
-let cryptLightTarget = 0; let cryptLightX = CRYPT.lights[0].x; let cryptLightY = CRYPT.lights[0].y; let cryptLightZ = CRYPT.lights[0].z;
+let cryptLightTarget = 0; let cryptLightX = CRYPT.lights[0].x; let cryptLightY = CRYPT.lights[0].y; let cryptLightZ = CRYPT.lights[0].z; const CRYPT_LIGHTS = [...CRYPT.lights, ...SEWER_LIGHT_POINTS];
 const puzzleVisual = village.puzzle;
 const shown = { door: -1, drawer: -1, lid: -1, keys: {}, inserted: {} };
 function syncPuzzleVisual() { // només toca la geometria quan l'estat ha canviat
@@ -612,7 +612,7 @@ function belfryFrame(dt, seconds) {
   const px = camera.position.x; const pz = camera.position.z;
   for (const ev of belfry.drainEvents()) {   // sons (el gest de l'usuari és la tecla E: l'AudioContext ja es pot crear)
     if (ev.type === 'doorOpen') cryptSounds.play('towerDoor');
-    else if (ev.type === 'ring') { ropeT[ev.index] = 0; cryptSounds.play('rope'); cryptSounds.play(BEL_BELL_SOUND[ev.bell]); if (!ev.correct && !ev.free) cryptSounds.play('wrong'); }
+    else if (ev.type === 'ring') { ropeT[ev.index] = 0; cryptSounds.play('rope'); cryptSounds.play(BEL_BELL_SOUND[ev.bell]); sewer.noteBell(ev.bell); if (!ev.correct && !ev.free) cryptSounds.play('wrong'); }
     else if (ev.type === 'resonance') cryptSounds.play('resonance');
   }
   if (!belVisual) return;
@@ -638,7 +638,7 @@ function syncCryptVisual(px, pz, dirX, dirZ, t) { // només toca la geometria qu
   const sel = !cg.puzzle.solved() && gameplay.target && gameplay.target.id === 'CR-DISCS' ? cg.puzzle.aimedDisc(px, pz, dirX, dirZ) : -1;
   if (sel !== cryptShown.sel) { cryptShown.sel = sel; h.setSelectedDisc(sel); }
 }
-const CRYPT_SOUND = { disc: 'disc', solved: 'solved', mechanism: 'mechanism', lid: 'lid', key: 'key', note: 'note' };
+const CRYPT_SOUND = { disc: 'disc', solved: 'solved', mechanism: 'mechanism', lid: 'lid', key: 'key', note: 'note' }; const SEWER_SOUND = { pickup: 'key', insert: 'disc', wrong: 'lid', solved: 'mechanism', gate: 'mechanism', bat: 'bat', sting: 'sting' };
 function cryptFrame(dt, seconds) { // arbres d'accés, llum, visibilitat i sons de la cripta
   const px = camera.position.x; const pz = camera.position.z;
   cryptAccess.sync(gameplay.secretDoor.state);
@@ -652,7 +652,7 @@ function cryptFrame(dt, seconds) { // arbres d'accés, llum, visibilitat i sons 
   scene.fog.color.copy(baseFogColor).lerp(deepFogColor, view.fogT);
   // Una sola llum puntual: s'apropa al racó d'espelmes més proper (suau) i parpelleja.
   let best = CRYPT.lights[0]; let bd = Infinity;
-  for (const l of CRYPT.lights) { const d = Math.hypot(l.x - px, l.z - pz); if (d < bd) { bd = d; best = l; } }
+  for (const l of CRYPT_LIGHTS) { const d = Math.hypot(l.x - px, l.z - pz); if (d < bd) { bd = d; best = l; } }
   const k = 1 - Math.exp(-3 * dt);
   cryptLightX += (best.x - cryptLightX) * k; cryptLightY += (best.y - cryptLightY) * k; cryptLightZ += (best.z - cryptLightZ) * k;
   cryptVisual.light.position.set(cryptLightX, cryptLightY, cryptLightZ);
@@ -660,7 +660,7 @@ function cryptFrame(dt, seconds) { // arbres d'accés, llum, visibilitat i sons 
   cryptLightTarget += (want - cryptLightTarget) * Math.min(1, 6 * dt);
   cryptVisual.light.intensity = cryptLightTarget;
   for (const ev of gameplay.crypt.drainEvents()) if (CRYPT_SOUND[ev.type]) cryptSounds.play(CRYPT_SOUND[ev.type]);
-  noteView.setVisible(gameplay.crypt.note.isOpen()); readView.show(gameplay.reader.current());   // Fase I
+  noteView.setVisible(gameplay.crypt.note.isOpen()); readView.show(gameplay.reader.current()); sewerMap.sync(gameplay.reader.current()); sewer.update(dt, px, pz, feetY); if (village.sewer) village.sewer.sync(sewer, feetY); for (const ev of sewer.drainEvents()) if (SEWER_SOUND[ev.type]) cryptSounds.play(SEWER_SOUND[ev.type]);   // Fase I; Fase R (clavegueres)
 }
 const moveResult = createMoveResult(); // objecte reutilitzat cada fotograma (sense crear brossa)
 
@@ -774,7 +774,7 @@ document.addEventListener('mouseup', (e) => { if (e.button === 0) endSlabDrag();
 // yaw = girar a esquerra/dreta, pitch = mirar amunt/avall (en radians).
 let yaw = 0;
 let pitch = 0;
-const MAX_PITCH = Math.PI / 2 - 0.05; // Gairebé 90°, sense arribar a girar el cap del revés
+const MAX_PITCH = Math.PI / 2 - 0.05; createGamepad({ active: () => document.pointerLockElement === renderer.domElement, slab: () => slab.state, key: (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c })), look: (dx, dy) => { yaw -= dx; pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy)); }, cursor: (dx, dy) => { slab.cx = Math.max(0, Math.min(window.innerWidth, slab.cx + dx)); slab.cy = Math.max(0, Math.min(window.innerHeight, slab.cy + dy)); }, drag: (on) => (on ? startSlabDrag() : endSlabDrag()), pause: () => document.exitPointerLock(), resume: () => { try { requestLock(); } catch (e) { /* cal un clic */ } } }).start();   // Gairebé 90° (sense girar el cap del revés); Fase R4: comandament
 
 document.addEventListener('mousemove', (e) => {
   // Només girem si el ratolí està capturat i el moviment és fiable (sense el salt que alguns navegadors fan en recuperar el ratolí).
@@ -784,8 +784,8 @@ document.addEventListener('mousemove', (e) => {
     if (slab.state === 'on') { slab.cx = Math.max(0, Math.min(window.innerWidth, slab.cx + e.movementX)); slab.cy = Math.max(0, Math.min(window.innerHeight, slab.cy + e.movementY)); }
     return;
   }
-  yaw -= e.movementX * MOUSE_SENSITIVITY;
-  pitch -= e.movementY * MOUSE_SENSITIVITY;
+  yaw -= Math.max(-70, Math.min(70, e.movementX)) * MOUSE_SENSITIVITY;   // R4: un sol esdeveniment no pot fer girar la càmera de cop
+  pitch -= Math.max(-70, Math.min(70, e.movementY)) * MOUSE_SENSITIVITY;
   // Limitem el pitch perquè no es pugui fer una volta completa.
   pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch));
 });
@@ -803,7 +803,7 @@ function updateHud() { // indicació d'E, missatge i inventari
   const locked = document.pointerLockElement === renderer.domElement;
   const hintText = locked && slab.state === 'on' ? (mausoleum.puzzle.solved ? '' : 'Arrossega les lloses al forat - R - reiniciar - E - sortir') : locked && slab.state !== 'off' ? '' : locked ? (gameplay.prompt || gameplay.hint(camera.position.x, camera.position.z)) : ''; // sense objectiu: indicació discreta de l'altar (D.3)
   if (doorHint.textContent !== hintText) { doorHint.textContent = hintText; doorHint.style.display = hintText ? 'block' : 'none'; }
-  const msgText = gameplay.message;
+  const msgText = gameplay.message || sewer.message;
   if (messageBox.textContent !== msgText) { messageBox.textContent = msgText; messageBox.style.display = msgText ? 'block' : 'none'; }
   const inv = gameplay.inventory.list();
   const invText = inv.length ? `Inventari - ${inv.map((i) => i.name).join(' · ')}   (${inv.length}/${KEYS.length + 1 + (gameplay.inventory.has(MAUSOLEUM.key.id) ? 1 : 0)} claus)` : '';
@@ -886,7 +886,7 @@ function updatePlayer(dt) {
 // La lògica és als mòduls: game/pauseState.js (pausa i pointer lock), game/saveGame.js (desar/validar/carregar), player/documents.js,
 // world/mapData.js i ui/pauseMenu.js. Aquí només es connecten amb el joc.
 const pause = createPauseController({ requestLock: () => requestLock() });
-const documents = createDocuments(documentDefs(CRYPT));
+const documents = createDocuments([...documentDefs(CRYPT), ...sewer.docs.map((d) => ({ id: d.id, title: d.title, source: `${d.date} - ${d.source}`, text: d.text, symbols: [] }))]);   // Fase R: carta i quadern de les clavegueres
 const mapData = buildMapData(LAYOUT_ALL);
 const mapProgress = createMapProgress(mapData);
 const houseDoorIds = DOORS.filter((d) => d.house).map((d) => d.id);
@@ -897,7 +897,7 @@ const saveDefs = {
   documentIds: documents.knownIds(), noteDocumentId: DOCUMENT_IDS.symbolNote, zoneIds: mapData.zones.map((z) => z.id),
   levelSplit: FLOORS.levelSplit, levelSplitDown: CRYPT_FLOORS.levelSplitDown, mapLimit: MAP_LIMIT, CEM_AREA,
   MAUSOLEUM, SLAB_PUZZLE,   // Fase E
-  BELFRY,                   // Fase F
+  BELFRY, SEWER: sewer.saveDefs,   // Fase F; Fase R (clavegueres)
 };
 let storage = null;
 try { storage = window.localStorage; } catch (e) { storage = null; }
@@ -915,7 +915,7 @@ function trackProgress() { // documents descoberts i zones del mapa (cada fotogr
   if (gameplay.crypt && gameplay.crypt.note.seen()) documents.discover(DOCUMENT_IDS.symbolNote);
   mapProgress.update(camera.position.x, camera.position.z, playerLevel, mapFlags());
 }
-const saveCtx = () => ({ gameplay, getPose, setPose, documents, mapProgress, colliders, radius: PLAYER_RADIUS, mapLimit: MAP_LIMIT, afterRestore: () => { cryptAccess.sync(gameplay.secretDoor.state); leaveSlabMode(true); slab.anim = null; } });
+const saveCtx = () => ({ gameplay: sewer.saveView(gameplay), getPose, setPose, documents, mapProgress, colliders, radius: PLAYER_RADIUS, mapLimit: MAP_LIMIT, afterRestore: () => { cryptAccess.sync(gameplay.secretDoor.state); leaveSlabMode(true); slab.anim = null; } });
 
 // Després de carregar: la geometria, la llum i el HUD es posen al dia sense fer avançar el temps de joc.
 function refreshWorld() {
