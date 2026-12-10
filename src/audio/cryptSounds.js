@@ -65,6 +65,8 @@ export function createCryptSounds(engine = null, { override = null } = {}) {   /
     // --- Fase R3: ensurts de les clavegueres ---
     bat(t) { for (let i = 0; i < 7; i++) { filtered(0.12, t + i * 0.11, 'bandpass', 2600 + i * 120, 1800, 0.16, 0.01); } tone(3400, t, 0.3, 0.07, 'sine', 5200); tone(4200, t + 0.35, 0.25, 0.05, 'sine', 2800); filtered(1.1, t, 'bandpass', 900, 500, 0.12, 0.2); },   // aleteig i xisclets
     sting(t) { tone(55, t, 3.4, 0.45, 'sine', 62); tone(58, t, 3.4, 0.3, 'sawtooth', 66); tone(466, t + 0.6, 2.6, 0.09, 'triangle', 622); tone(494, t + 0.6, 2.6, 0.09, 'triangle', 659); filtered(3.2, t, 'lowpass', 160, 700, 0.35, 1.6); },   // pujada de música greu i desafinada
+    // --- Fase S: gotera de les clavegueres (una sola gota amb un eco suau; el to varia una mica cada vegada) ---
+    drip(t) { const f = 820 + Math.random() * 520; tone(f, t, 0.1, 0.13, 'sine', f * 0.5); tone(f * 1.5, t + 0.005, 0.05, 0.04, 'sine', f * 0.8); filtered(0.05, t, 'bandpass', 3200, 1800, 0.035, 0.002); tone(f * 0.96, t + 0.24, 0.09, 0.05, 'sine', f * 0.48); tone(f * 0.92, t + 0.47, 0.08, 0.022, 'sine', f * 0.46); },
     wrong(t) { tone(247, t, 1.1, 0.12, 'triangle', 233); filtered(0.5, t, 'lowpass', 600, 150, 0.2, 0.02); },        // so apagat: fora de to
     resonance(t) {                                                                                                     // ressonància profunda que travessa el poble
       bell(196, 9, 0.35, t); bell(392, 8, 0.2, t + 0.05); bell(880, 7, 0.12, t + 0.1);

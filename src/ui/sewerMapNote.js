@@ -8,7 +8,6 @@
 import { SEWER_AREAS, SEWER_DOCS, BELL_GATE, BIG_DOOR, GEARS, SEWER } from '../world/sewerData.js';
 
 export const SEWER_MAP_DOC = 'doc-fosser-carta';
-const INK = '#2a2013'; const RED = '#8a2a22'; const GOLD = '#8a6a1e'; const BLUE = '#2a3a76';
 
 // Cel·les de 0,5 m: 1 = camí. Marques en cel·les (entrada, reixa de les campanes, porta gran, rodes).
 export function sewerMapModel(areas = SEWER_AREAS, res = 0.5) {
@@ -29,7 +28,7 @@ export function sewerMapModel(areas = SEWER_AREAS, res = 0.5) {
   };
 }
 
-// R4: dibuix a mà (tinta sobre pergamí): línies tremoloses, ratlletes a l'exterior de les parets, taques d'humitat i símbols petits.
+// R4: dibuix a mà (tinta sobre pergamí): línies tremoloses, ratlletes a l'exterior de les parets i taques d'humitat. Fase S: només parets (cap símbol).
 // El soroll és determinista (llavor fixa): el mateix mapa surt sempre igual i es pot provar sense DOM.
 export const MAP_PX = 6;   // píxels de canvas per cel·la (0,5 m)
 const rngOf = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -54,41 +53,32 @@ export function drawSewerMap(ctx, m) {
     if (!open(i, j)) continue; const x = i * S; const y = j * S;
     if (!open(i, j - 1)) edge(x, y, x + S, y); if (!open(i, j + 1)) edge(x, y + S, x + S, y + S); if (!open(i - 1, j)) edge(x, y, x, y + S); if (!open(i + 1, j)) edge(x + S, y, x + S, y + S);
   }
-  const P = (c) => [c.i * S + S / 2, c.j * S + S / 2];
-  // rodes: un cercle amb dents a cada sala amb altar
-  ctx.strokeStyle = '#3a2a14'; ctx.lineWidth = 1.4;
-  for (const g of m.marks.gears) { const [x, y] = P(g); ctx.beginPath(); ctx.arc(x, y, 5.5, 0, 6.2832); ctx.stroke(); for (let k = 0; k < 8; k++) { const a = k * 0.7854; ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * 5.5, y + Math.sin(a) * 5.5); ctx.lineTo(x + Math.cos(a) * 8 + J(0.4), y + Math.sin(a) * 8 + J(0.4)); ctx.stroke(); } ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.2832); ctx.stroke(); }
-  // entrada: fletxa vermella cap avall (de baixada) amb un cercle
-  { const [x, y] = P(m.marks.entry); ctx.strokeStyle = '#8a2a22'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(x, y, 6.5, 0, 6.2832); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x, y - 3.5); ctx.lineTo(x, y + 3.5); ctx.moveTo(x - 3, y + 0.5); ctx.lineTo(x, y + 3.6); ctx.lineTo(x + 3, y + 0.5); ctx.stroke(); }
-  // porta gran: doble ratlla blava vertical amb una creueta
-  { const [x, y] = P(m.marks.door); ctx.strokeStyle = '#2a3a76'; ctx.lineWidth = 2; for (const d of [-2, 2]) { ctx.beginPath(); ctx.moveTo(x + d + J(0.4), y - 13); ctx.lineTo(x + d + J(0.4), y + 13); ctx.stroke(); } ctx.lineWidth = 1.3; ctx.beginPath(); ctx.moveTo(x - 2, y - 9); ctx.lineTo(x + 2, y - 5); ctx.moveTo(x + 2, y - 9); ctx.lineTo(x - 2, y - 5); ctx.stroke(); }
-  // reixa de les campanes: tres campanetes daurades
-  { const [x, y] = P(m.marks.gate); ctx.strokeStyle = '#7a5a14'; ctx.fillStyle = 'rgba(176,138,64,0.55)'; ctx.lineWidth = 1.3; for (const d of [-7, 0, 7]) { ctx.beginPath(); ctx.moveTo(x + d - 3, y + 3); ctx.quadraticCurveTo(x + d - 3, y - 4, x + d, y - 4); ctx.quadraticCurveTo(x + d + 3, y - 4, x + d + 3, y + 3); ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.beginPath(); ctx.arc(x + d, y + 5, 0.9, 0, 6.2832); ctx.stroke(); } }
-  // rosa dels vents petita (cantonada inferior dreta) i marc doble
-  { const x = W - 22; const y = H - 24; ctx.strokeStyle = '#2b2014'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(x, y + 14); ctx.lineTo(x, y - 14); ctx.moveTo(x - 4, y - 8); ctx.lineTo(x, y - 14); ctx.lineTo(x + 4, y - 8); ctx.moveTo(x - 9, y); ctx.lineTo(x + 9, y); ctx.stroke(); }
+  // Fase S: el mapa només dibuixa les parets de les sales i els passadissos (sense icones d'entrada, rodes, reixa ni porta, i sense rosa dels vents).
   ctx.strokeStyle = 'rgba(43,32,20,0.8)'; for (const [d, lw] of [[3, 2], [6, 1]]) { ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(d + J(1), d + J(1)); ctx.lineTo(W - d + J(1), d + J(1)); ctx.lineTo(W - d + J(1), H - d + J(1)); ctx.lineTo(d + J(1), H - d + J(1)); ctx.closePath(); ctx.stroke(); }
 }
 
-const LEGEND = [[RED, 'Entrada'], ['#3a2a14', 'Rodes'], [GOLD, 'Reixa'], [BLUE, 'Porta']];
-
 export function createSewerMapNote(readView, doc = typeof document !== 'undefined' ? document : null) {
-  const model = sewerMapModel(); let wrap = null;
-  const make = () => {   // un element nou cada vegada (el lector del joc i el menú de pausa no mostren el dibuix alhora, però no comparteixen node)
-    const w = doc.createElement('div'); w.style.cssText = 'margin-top: 12px; text-align: center;';
+  const model = sewerMapModel(); let wrap = null; let fitKey = null;
+  // Fase S: sense llegenda (no hi ha símbols). `maxW` = amplada màxima en píxels CSS; en lectura es retalla a més perquè càpiga dins del paper (vegeu fit).
+  const make = (maxW = 640) => {   // un element nou cada vegada (el lector del joc i el menú de pausa no mostren el dibuix alhora, però no comparteixen node)
+    const w = doc.createElement('div'); w.style.cssText = 'margin-top: 8px; text-align: center; line-height: 0;';
     const c = doc.createElement('canvas'); c.width = model.w * MAP_PX; c.height = model.h * MAP_PX;
-    c.style.cssText = 'width: 100%; max-width: 640px; height: auto; border: 0; box-shadow: 0 0 0 1px rgba(40,32,19,0.5);';
+    c.style.cssText = `width: 100%; max-width: ${maxW}px; height: auto; border: 0; box-shadow: 0 0 0 1px rgba(40,32,19,0.5);`;
     const ctx = c.getContext && c.getContext('2d'); if (ctx) drawSewerMap(ctx, model);
-    w.appendChild(c);
-    const lg = doc.createElement('div'); lg.style.cssText = 'display: flex; justify-content: center; gap: 14px; margin-top: 6px; font-size: 14px; opacity: 0.85;';
-    for (const [col, name] of LEGEND) { const it = doc.createElement('span'); const sq = doc.createElement('span'); sq.style.cssText = `display: inline-block; width: 9px; height: 9px; margin-right: 5px; background: ${col};`; it.appendChild(sq); it.appendChild(doc.createTextNode(name)); lg.appendChild(it); }
-    w.appendChild(lg); return w;
+    w.appendChild(c); return w;
+  };
+  // En lectura el paper (ui/noteView.js, protegit) té alçada màxima i talla el que sobra: es redueix el mapa fins que tot hi cap (mínim 56 px d'alt).
+  const fit = (box, w) => {
+    const c = w.firstChild; if (!c || !c.style || box.scrollHeight === undefined) return;
+    let h = 170; c.style.maxWidth = '100%'; c.style.width = 'auto'; c.style.height = `${h}px`;
+    while (h > 56 && box.scrollHeight > box.clientHeight + 1) { h -= 6; c.style.height = `${h}px`; }
   };
   // R4: el menú de pausa (ui/pauseMenu.js, protegit) construeix la vista del document amb la classe «fv-docview». Un observador hi afegeix el mateix dibuix
   // quan el document obert és la carta del fosser (el títol és el del document). No modifica el menú: només afegeix un node al final de la vista.
   const TITLE = SEWER_DOCS.find((d) => d.id === SEWER_MAP_DOC).title;
   const pauseAttach = () => {
     if (!doc || !doc.querySelectorAll) return;
-    for (const v of doc.querySelectorAll('.fv-docview')) { const t = v.querySelector('.fv-doc-title'); if (t && t.textContent === TITLE && !v.querySelector('[data-sewer-map]')) { const w = make(); w.dataset.sewerMap = '1'; v.appendChild(w); } }
+    for (const v of doc.querySelectorAll('.fv-docview')) { const t = v.querySelector('.fv-doc-title'); if (t && t.textContent === TITLE && !v.querySelector('[data-sewer-map]')) { const w = make(560); w.dataset.sewerMap = '1'; v.appendChild(w); } }
   };
   if (doc && doc.body && typeof MutationObserver !== 'undefined') new MutationObserver(pauseAttach).observe(doc.body, { childList: true, subtree: true });
   return {
@@ -97,7 +87,8 @@ export function createSewerMapNote(readView, doc = typeof document !== 'undefine
     sync(current) {
       if (!doc || !readView || !readView.element) return;
       const box = readView.element; const want = !!current && current.id === SEWER_MAP_DOC;
-      if (want) { if (!wrap) wrap = make(); if (wrap.parentNode !== box) box.insertBefore(wrap, box.lastChild); } else if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
+      const key = typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : '';
+      if (want) { if (!wrap) wrap = make(); if (wrap.parentNode !== box) { box.insertBefore(wrap, box.lastChild); fitKey = null; } if (fitKey !== key) { fitKey = key; fit(box, wrap); } } else if (wrap && wrap.parentNode) { wrap.parentNode.removeChild(wrap); fitKey = null; }
     },
   };
 }

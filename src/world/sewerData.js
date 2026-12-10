@@ -118,8 +118,8 @@ export const SEWER_LIGHTS = [
   { id: 'SL-W3', x: -5.3 + 1.2 * Math.cos(deg(330)), y: -3.1, z: -10.8 + 1.2 * Math.sin(deg(330)) },
   // túnel i eix
   L('SL-E0', -5.95, -15.6), L('SL-1', -7.4, -18.7), L('SL-1b', -11.1, -18.7), L('SL-2', -15.5, -18.7), L('SL-3', -22.0, -18.7), L('SL-4', -28.5, -18.7), L('SL-5', -35.0, -18.7),
-  // sales
-  L('SL-A', -21.8, -26.8), L('SL-B', -30.85, -12.0), L('SL-D', -36.8, -27.0), L('SL-HALL-N', -42.5, -22.85), L('SL-HALL-S', -42.5, -13.15), L('SL-BUIDA', -52.0, -22.85),
+  // sales (Fase S: SL-B eliminada, estava just darrere del sarcòfag B1; SL-A i SL-D s'han apartat dels sarcòfags A1 i D1: cap llum no queda alineat darrere d'un moble)
+  L('SL-A', -21.8, -24.4), L('SL-D', -36.8, -24.6), L('SL-HALL-N', -42.5, -22.85), L('SL-HALL-S', -42.5, -13.15), L('SL-BUIDA', -52.0, -22.85),
 ];
 
 // --- Documents (mateix format que NARRATIVE_DOCS: es llegeixen amb E; es descobreixen al registre del menú de pausa) ---

@@ -18,6 +18,10 @@ import { sewerMapModel, createSewerMapNote, SEWER_MAP_DOC } from '../src/ui/sewe
 import { createGamepad, stick, GP } from '../src/input/gamepad.js';
 import { drawSewerMap } from '../src/ui/sewerMapNote.js';
 import { buildMapData } from '../src/world/mapData.js';
+import { createCabinets, CABINET_TEXT } from '../src/player/cabinets.js';
+import { createDrips, DRIP_TIMING, SEWER_DRIP_Y } from '../src/audio/drips.js';
+import { cabinetFrame } from '../src/world/village.js';
+import { createCryptSounds } from '../src/audio/cryptSounds.js';
 let passed = 0; let failed = 0;
 function test(n, f) { try { f(); passed++; console.log(`  ✓ ${n}`); } catch (e) { failed++; console.log(`  ✗ ${n}\n      ${e.message}`); } }
 const expect = (c, m) => { if (!c) throw new Error(m); };
@@ -346,4 +350,72 @@ test('R4-6 comandament: zona morta, moviment, mirada, interacció, pausa, mode t
   const m = read('../src/main.js'); expect(/createGamepad\(\{ active: \(\) => document\.pointerLockElement === renderer\.domElement/.test(m) && /import \{ createGamepad \} from '\.\/input\/gamepad\.js'/.test(m), 'connectat a main.js');
 });
 
-console.log(`\nFase R: ${passed} correctes, ${failed} fallides`); process.exit(failed ? 1 : 0);
+// ====================== FASE S ======================
+test('S-1 mapa de la carta: només parets (cap símbol, cap llegenda) i el paper s\'ajusta a l\'alçada disponible', () => {
+  const src = read('../src/ui/sewerMapNote.js'); const draw = src.slice(src.indexOf('export function drawSewerMap'), src.indexOf('export function createSewerMapNote'));
+  expect(!/m\.marks|gears|BELL_GATE|rosa dels vents/.test(draw.replace(/\/\/.*$/gm, '')), 'el dibuix no usa marques'); expect(!/LEGEND|Entrada|Rodes|Reixa/.test(src.replace(/\/\/.*$/gm, '')), 'sense llegenda');
+  const log = []; const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => { log.push(String(k)); }), set: (t, k, v) => { t[k] = v; return true; } }); drawSewerMap(ctx, sewerMapModel());
+  expect(log.filter((q) => q === 'arc').length === 70, 'només les 70 taques del pergamí fan arcs (cap cercle d\'icona)');
+  expect(/const fit = /.test(src) && /scrollHeight > box\.clientHeight/.test(src) && /h > 56/.test(src), 'ajust a la mida del paper');
+  // ajust simulat: el paper (clientHeight 300) queda curt; el mapa es redueix fins que hi cap
+  const mk = () => ({ style: {}, children: [], dataset: {}, appendChild(c) { this.children.push(c); c.parentNode = this; }, get firstChild() { return this.children[0]; }, getContext() { return null; } });
+  const box = { style: {}, children: [], clientHeight: 300, get scrollHeight() { const c = wrapRef.w && wrapRef.w.firstChild; const h = c ? parseInt(c.style.height || '0', 10) : 0; return 200 + h + 14; }, insertBefore(n) { wrapRef.w = n; n.parentNode = box; }, get lastChild() { return null; }, removeChild() {} };
+  const wrapRef = { w: null }; const doc = { createElement: () => mk(), createTextNode: () => mk() }; const note = createSewerMapNote({ element: box }, doc); note.sync({ id: SEWER_MAP_DOC });
+  const h = parseInt(wrapRef.w.firstChild.style.height, 10); expect(h < 170 && h >= 56 && 200 + h + 14 <= 301, `alçada ajustada (${h})`);
+});
+test('S-2 armaris: 4 armaris baixos de les cases s\'obren i es tanquen amb E; són buits; l\'armari del susto no hi és', () => {
+  const cabs = createCabinets({ furniture: LAY.FURNITURE }); expect(cabs.ids.join() === 'A-CAB,B-CAB,C-CAB1,C-CAB2' && !cabs.ids.includes('C-U-WARD'), cabs.ids.join());
+  const sfx = []; const c = createCabinets({ furniture: LAY.FURNITURE, sfx: { play: (n) => sfx.push(n) } }); const t = c.targets.find((q) => q.id === 'CAB-OPEN-A-CAB'); const tc = c.targets.find((q) => q.id === 'CAB-CLOSE-A-CAB');
+  expect(t.enabled() && !tc.enabled() && /obrir/.test(t.prompt()), 'comença tancat'); t.use(); expect(!t.enabled() && tc.enabled() && c.message === CABINET_TEXT.open && sfx.length === 1, 'obert + so + text'); expect(/buit/.test(CABINET_TEXT.open), 'buit');
+  for (let i = 0; i < 20; i++) c.update(0.05); expect(c.progress('A-CAB') === 1 && c.progress('B-CAB') === 0, 'animació'); tc.use(); for (let i = 0; i < 20; i++) c.update(0.05); expect(c.progress('A-CAB') === 0 && c.message === CABINET_TEXT.close || c.message === '', 'tanca');
+  // seleccionable des de davant, també de prop i sense mirar el punt exacte; no des de darrere la paret
+  const it = LAY.FURNITURE.find((f) => f.id === 'A-CAB'); const tt = c.targets.find((q) => q.id === 'CAB-OPEN-A-CAB'); const view = { level: 0, feetY: 0, occluders: [] };
+  const front = pickTarget([tt], tt.x, tt.z, -1, 0, view); expect(front && front.id === tt.id, 'davant'); expect(pickTarget([tt], tt.x + 0.5, tt.z + 0.3, -1, 0, view), 'de prop'); expect(!pickTarget([tt], tt.x + 3, tt.z, -1, 0, view), 'lluny no');
+  expect(!pickTarget([tt], tt.x, tt.z, -1, 0, { level: 1, feetY: 2.75, occluders: [] }), 'altre pis no');
+  // cap puzle ni desat no en depenen
+  for (const f of ['puzzle.js', 'saveGame.js']) { const p = new URL(`../src/player/${f}`, import.meta.url); if (fs.existsSync(p)) expect(!/cabinet/i.test(fs.readFileSync(p, 'utf8')), `${f} no coneix els armaris`); }
+});
+test('S-3 geometria dels armaris: cos buit dins l\'empremta, portes amb frontissa als costats i obertura cap a fora', () => {
+  for (const it of LAY.FURNITURE.filter((f) => f.type === 'cabinet')) {
+    const f = it.visual.footprint; const Q = cabinetFrame(it); const bb = Q.aabb(-Q.W / 2, Q.W / 2, 0, Q.D, 0, it.visual.height);
+    expect(Math.abs(bb.xMin - f.xMin) < 1e-9 && Math.abs(bb.xMax - f.xMax) < 1e-9 && Math.abs(bb.zMin - f.zMin) < 1e-9 && Math.abs(bb.zMax - f.zMax) < 1e-9, `${it.id}: el marc coincideix amb l'empremta`);
+    const fp = Q.pt(0, 0); const out = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] }[it.faces];
+    expect(Math.abs(Q.n[0] - out[0]) + Math.abs(Q.n[1] - out[1]) === 0 && Math.abs(Q.d.x * Q.n[0] + Q.d.z * Q.n[1]) < 1e-9, `${it.id}: eixos`); const inside = Q.pt(0, 0.1); expect((inside.x - fp.x) * out[0] + (inside.z - fp.z) * out[1] < 0, `${it.id}: v cap a dins`);
+  }
+  const v = buildVillage(new THREE.Scene()); expect(v.cabinets && typeof v.cabinets.setOpen === 'function', 'manega'); v.cabinets.setOpen('A-CAB', 1); v.cabinets.setOpen('NO-EXISTEIX', 1);
+  const src = read('../src/world/village.js'); expect(!/function cabinetDoors/.test(src) && /buildCabinetDoors\(mats, root\)/.test(src), 'portes fixes substituïdes per les mòbils');
+  const m = read('../src/main.js'); expect(/createCabinets\(\{ furniture: FURNITURE/.test(m) && /village\.cabinets\.setOpen\(id, cabinets\.progress\(id\)\)/.test(m) && /cabinets\.message/.test(m) && m.split('\n').length - 1 <= 998, 'connectat a main.js (≤ 998 línies)');
+});
+test('S-4 sense z-fighting: blocs de façana, molsa i heura no se solapen; el llit no té peces coplanars i la nina seu sobre el coixí', () => {
+  const src = read('../src/world/village.js');
+  expect((src.match(/placed\.some\(\(q\) => u < q\.u1/g) || []).length === 2, 'blocs de mur: dues funcions (poble i cementiri)'); expect(/mossSpans/.test(src) && /ivySpans/.test(src) && /iy, 0\.062/.test(src), 'molsa/heura');
+  expect(/xMin: mx0 - 0\.035, xMax: mx0 - 0\.015/.test(src) && /xMin: mx1 \+ 0\.015, xMax: mx1 \+ 0\.035/.test(src), 'pestanyes de la manta fora d\'ella'); expect(/3\.1, up \+ 0\.68, 14\.2/.test(src), 'nina sobre el coixí');
+  // simulació: les mateixes llavors que el joc; cap parella de blocs acceptats se solapa a la mateixa cara
+  const rngOf = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const r = rngOf(3000); const placed = []; let skipped = 0; for (let k = 0; k < 11; k++) { const bl = 0.4 + r() * 0.4; const bh = 0.25 + r() * 0.2; const u = r() * (11.4 - bl); const y = 0.15 + r() * (2.8 - 0.3 - bh); if (placed.some((q) => u < q.u1 + 0.03 && u + bl > q.u0 - 0.03 && y < q.y1 + 0.03 && y + bh > q.y0 - 0.03)) { skipped++; continue; } placed.push({ u0: u, u1: u + bl, y0: y, y1: y + bh }); }
+  for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) { const a = placed[i]; const b = placed[j]; expect(!(a.u0 < b.u1 && a.u1 > b.u0 && a.y0 < b.y1 && a.y1 > b.y0), 'blocs solapats'); }
+});
+test('S-5 llums de les clavegueres: cap llum alineat darrere d\'un sarcòfag o altar (SL-B eliminada)', () => {
+  expect(!SEWER_LIGHTS.some((l) => l.id === 'SL-B'), 'SL-B fora');
+  const rects = SEWER_PROPS.filter((p) => p.kind === 'rect' && p.kind2 !== 'spikes' && p.kind2 !== 'basin');
+  for (const l of SEWER_LIGHTS) { if (l.id.startsWith('SL-W')) continue; const a = SEWER_AREAS.find((q) => l.x > q.xMin && l.x < q.xMax && l.z > q.zMin && l.z < q.zMax); expect(a, `${l.id} àrea`);
+    const d = [[l.x - a.xMin, -1, 0], [a.xMax - l.x, 1, 0], [l.z - a.zMin, 0, -1], [a.zMax - l.z, 0, 1]].sort((p, q) => p[0] - q[0])[0];
+    for (const r of rects) { const dist = d[1] ? (d[1] > 0 ? a.xMax - r.xMax : r.xMin - a.xMin) : (d[2] > 0 ? a.zMax - r.zMax : r.zMin - a.zMin); const lat = d[1] ? [r.zMin, r.zMax, l.z] : [r.xMin, r.xMax, l.x];
+      const inA = r.xMax > a.xMin && r.xMin < a.xMax && r.zMax > a.zMin && r.zMin < a.zMax; expect(!(inA && dist >= -0.05 && dist < 1.2 && lat[2] >= lat[0] - 0.3 && lat[2] <= lat[1] + 0.3), `${l.id} darrere ${r.id}`); } }
+  for (const r of ['A', 'D', 'HALL', 'BUIDA']) expect(SEWER_LIGHTS.some((l) => l.id.startsWith(`SL-${r}`)), `sala ${r} manté llum`);
+});
+test('S-6 gotera: so nou, poc freqüent i només a les clavegueres', () => {
+  const snd = createCryptSounds(null); expect(snd.names().includes('drip'), 'so drip');
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }; const d = createDrips({ rnd }); let n = 0; const times = []; const dt = 0.1;
+  for (let i = 0; i < 600 * 10; i++) { if (d.update(dt, true)) { n++; times.push(i * dt); } }
+  expect(n >= 600 / DRIP_TIMING.gapMax - 1 && n <= 600 / DRIP_TIMING.gapMin + 1, `${n} gotes en 10 min`); for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1] >= DRIP_TIMING.gapMin - 0.2 && times[i] - times[i - 1] <= DRIP_TIMING.gapMax + 0.2, 'separació'); expect(times[0] >= DRIP_TIMING.firstMin - 0.2 && times[0] <= DRIP_TIMING.firstMax + 0.2, 'primera gota');
+  const e = createDrips({ rnd }); let any = false; for (let i = 0; i < 5000; i++) any = any || e.update(0.1, false); expect(!any, 'fora no sona'); expect(!e.update(0, true), 'dt 0');
+  expect(SEWER_DRIP_Y > SEWER.floorY && SEWER_DRIP_Y < LAY.CRYPT_FLOORS.slabs[0].y, 'llindar entre la cripta i les clavegueres');
+  const m = read('../src/main.js'); expect(/drips\.update\(gdt, feetY < SEWER_DRIP_Y\)\) cryptSounds\.play\('drip'\)/.test(m), 'connectat (temps de joc: en pausa no sona)');
+});
+test('S-7 res més no ha canviat: fitxers protegits intactes', () => {
+  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': '2cd89e581fd968c6', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': 'ccf8194ec265c64a', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'eac40b62604122d9' };
+  for (const [f, h] of Object.entries(H)) expect(sha(f) === h, `${f} modificat`);
+});
+
+console.log(`\nFase R+S: ${passed} correctes, ${failed} fallides`); process.exit(failed ? 1 : 0);

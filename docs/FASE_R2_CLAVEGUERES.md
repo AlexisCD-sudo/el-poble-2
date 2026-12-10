@@ -34,3 +34,17 @@ Continuació de la Fase R. No s'ha pogut compilar (`npm run build`), ni veure ni
 4. Mapa de la carta: dibuix a mà (pergamí, traç tremolós, ratlletes a fora de les parets, rodes amb dents, fletxa d'entrada, porta, tres campanes) i també es veu a Pausa → Documents (observador a `.fv-docview`, sense tocar pauseMenu.js).
 5. Ratolí: sensibilitat 0,002 → 0,0013 i límit de ±70 px per esdeveniment.
 6. Comandament (`src/input/gamepad.js`): estic esquerre = moure, dret = mirar, A/B = interaccionar, Start = pausa; mode tauler: estic = cursor, A = agafar/deixar, B = sortir, Y = reiniciar. Cal un clic de ratolí per capturar el ratolí la primera vegada (limitació del navegador).
+
+---
+
+## Fase S — Cinquena ronda (mapa, armaris, z-fighting, llum, gotera)
+
+Només s'ha tocat el que demanava la ronda; cap canvi d'estil, il·luminació general, història, puzles ni jugabilitat.
+
+1. **Mapa de la carta del fosser** (`src/ui/sewerMapNote.js`): ara només dibuixa les parets de les sales i els passadissos (pergamí, traç a mà, ratlletes); sense icones (rodes, entrada, reixa, porta), sense rosa dels vents i sense llegenda. En lectura, el paper del lector (`noteView.js`, protegit) té alçada màxima i tallava el mapa: ara `fit()` redueix l'alçada del canvas (de 170 px fins a un mínim de 56 px) fins que `scrollHeight <= clientHeight`. A Pausa → Documents el mapa surt més gran (màx. 560 px d'ample).
+2. **Armaris obribles** (`src/player/cabinets.js`, `village.js`): els 4 armaris baixos de les cases (A-CAB, B-CAB, C-CAB1, C-CAB2) tenen el cos buit (costats, fons, terra, sostre i prestatges) i dues portes que giren sobre frontisses (`buildCabinetDoors`, `cabinetFrame`). E obre i tanca; missatge «Obres l'armari. Està buit.»; reutilitza el so `drawerOpen`. L'estat no es desa (en carregar, tancats). L'armari gran de dalt (C-U-WARD) manté la seva seqüència pròpia.
+3. **Z-fighting («brillos rars»)**: (a) els blocs de pedra de les façanes dels murs (poble i cementiri) es generaven a l'atzar i podien solapar-se al mateix pla amb tons diferents: ara el segon bloc que se solapa s'omet (els altres queden exactament igual, mateixa llavor); (b) la molsa i l'heura de les parets del cementiri eren plans al mateix pla (0,05): l'heura va a 0,062 i no se solapen plaques del mateix tipus; (c) llit del pis de dalt: les pestanyes de la manta eren dins la manta amb la mateixa alçada superior → ara són fora (0,015–0,035 m), i la nina seu sobre el coixí (y 0,68) en lloc d'estar mig enfonsada.
+4. **Llums de les clavegueres** (`sewerData.js`): SL-B eliminada (era just darrere del sarcòfag B1); SL-A i SL-D s'han apartat dels sarcòfags A1 i D1 perquè cap llum no quedi alineat darrere d'un moble. Prova S-5.
+5. **Gotera** (`src/audio/drips.js`, so `drip` a `cryptSounds.js`): una gota amb eco suau cada 11–26 s (primera 4–9 s després d'entrar), només amb els peus per sota de y = −4,2 (clavegueres), només en temps de joc (en pausa no sona).
+
+Proves: `node tools/test-fase-r.js` → 58 correctes (R + S-1…S-7).

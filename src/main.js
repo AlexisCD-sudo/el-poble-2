@@ -19,7 +19,7 @@ import { createNoteView, createReadView } from './ui/noteView.js'; import { crea
 import { createCryptSounds } from './audio/cryptSounds.js';
 import { createAudioEngine } from './audio/audioEngine.js';
 import { createAudioSystem } from './audio/audioSystem.js';
-import { createZoneClassifier } from './audio/audioZones.js'; import { createSamples } from './audio/samples.js'; import { createWardrobe } from './player/wardrobe.js';   // Fase G, P
+import { createZoneClassifier } from './audio/audioZones.js'; import { createSamples } from './audio/samples.js'; import { createWardrobe } from './player/wardrobe.js'; import { createCabinets } from './player/cabinets.js'; import { createDrips, SEWER_DRIP_Y } from './audio/drips.js';   // Fase G, P
 // Fase D.3.1: menú de pausa, desar/carregar, documents i mapa (cada cosa al seu mòdul; aquí només es connecten)
 import { createPauseController } from './game/pauseState.js';
 import { captureState, canSave, applyState, readSave, writeSave, formatSavedAt } from './game/saveGame.js';
@@ -803,7 +803,7 @@ function updateHud() { // indicació d'E, missatge i inventari
   const locked = document.pointerLockElement === renderer.domElement;
   const hintText = locked && slab.state === 'on' ? (mausoleum.puzzle.solved ? '' : 'Arrossega les lloses al forat - R - reiniciar - E - sortir') : locked && slab.state !== 'off' ? '' : locked ? (gameplay.prompt || gameplay.hint(camera.position.x, camera.position.z)) : ''; // sense objectiu: indicació discreta de l'altar (D.3)
   if (doorHint.textContent !== hintText) { doorHint.textContent = hintText; doorHint.style.display = hintText ? 'block' : 'none'; }
-  const msgText = gameplay.message || sewer.message;
+  const msgText = gameplay.message || sewer.message || cabinets.message;
   if (messageBox.textContent !== msgText) { messageBox.textContent = msgText; messageBox.style.display = msgText ? 'block' : 'none'; }
   const inv = gameplay.inventory.list();
   const invText = inv.length ? `Inventari - ${inv.map((i) => i.name).join(' · ')}   (${inv.length}/${KEYS.length + 1 + (gameplay.inventory.has(MAUSOLEUM.key.id) ? 1 : 0)} claus)` : '';
@@ -958,7 +958,7 @@ const audio = createAudioSystem({   // Fase G: ambients, passos, sons d'interacc
   engine: audioEngine, cryptSounds, samples, game: gameplay, secretKeys: SECRET_DOOR.slots.map((q) => q.key), containerKinds: Object.fromEntries(KEYS.map((k) => [k.container, k.reveal])),
   classifier: createZoneClassifier({ zones: mapData.zones, mausoleum: MAUSOLEUM, belfry: BELFRY }),
   flags: () => ({ slabOn: slab.state !== 'off', mauSolved: mausoleum.puzzle.solved, mauSecret: mausoleum.secretOpen(), bells: belfry.solved, sd: gameplay.secretDoor.state === 'open', crypt: gameplay.crypt.puzzle.solved() }),
-}); const wardrobe = createWardrobe({ samples, sfx: audio.sfx, ui: village.wardrobe }); gameplay.targets.push(wardrobe.target);   // Fase P: armari del susto (pis de dalt de la casa C)
+}); const wardrobe = createWardrobe({ samples, sfx: audio.sfx, ui: village.wardrobe }); gameplay.targets.push(wardrobe.target); const cabinets = createCabinets({ furniture: FURNITURE, sfx: audio.sfx }); gameplay.targets.push(...cabinets.targets); const drips = createDrips();   // Fase P: armari del susto (pis de dalt de la casa C); Fase S: armaris obribles
 // Eina de depuració per a proves en navegador (consola: window.__forgottenVillage); el joc no la fa servir
 window.__forgottenVillage = { audio, pause, documents, mausoleum, belfry, slab, getPose, setPose, refreshWorld, doSave, doLoad, gameplay, mapProgress, get gameTime() { return gameTime; } };
 
@@ -989,7 +989,7 @@ function animate() {
   const gdt = pause.started ? pause.gameDt(dt) : dt; // abans del primer clic el món «respira» (el jugador no es pot moure)
   if (gdt > 0) {
     updatePlayer(gdt);
-    audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' }); wardrobe.update(gdt, { x: camera.position.x, z: camera.position.z, level: playerLevel }); village.wardrobe.setOpen(wardrobe.progress);
+    audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' }); wardrobe.update(gdt, { x: camera.position.x, z: camera.position.z, level: playerLevel }); village.wardrobe.setOpen(wardrobe.progress); cabinets.update(gdt); if (drips.update(gdt, feetY < SEWER_DRIP_Y)) cryptSounds.play('drip'); for (const id of cabinets.ids) village.cabinets.setOpen(id, cabinets.progress(id));
     sky.update(gdt, camera, gameTime); // el cel segueix la càmera (després de moure-la)
   }
   flashlight.update(); renderer.render(scene, camera);   // Fase N: el feix segueix la càmera d'aquest fotograma

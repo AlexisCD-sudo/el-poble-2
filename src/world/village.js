@@ -2401,10 +2401,13 @@ function buildWalls(mats, parent, cemetery = true) {
     const len = longX ? fp.xMax - fp.xMin : fp.zMax - fp.zMin;
     const count = Math.min(14, Math.max(2, Math.round(len)));
     for (const sgn of [-1, 1]) {
+      const placed = [];   // Fase S: dos blocs de la mateixa cara que se solapen (mateix pla, tons diferents) fan z-fighting («brillos rars»): el segon s'omet
       for (let k = 0; k < count; k++) {
         const bl = 0.4 + b.rnd() * 0.4; const bh = 0.25 + b.rnd() * 0.2;
         const u = b.rnd() * (len - bl); const y = 0.15 + b.rnd() * (H - 0.3 - bh);
         const tint = jit(0xe8e2d2, 0.14, b.rnd);
+        if (placed.some((q) => u < q.u1 + 0.03 && u + bl > q.u0 - 0.03 && y < q.y1 + 0.03 && y + bh > q.y0 - 0.03)) continue;
+        placed.push({ u0: u, u1: u + bl, y0: y, y1: y + bh });
         if (longX) {
           const z0 = sgn > 0 ? fp.zMax : fp.zMin - 0.04;
           b.box('stone', { xMin: fp.xMin + u, xMax: fp.xMin + u + bl, yMin: y, yMax: y + bh, zMin: z0, zMax: z0 + 0.04 }, tint);
@@ -3013,11 +3016,17 @@ function furnitureBody(b, item) {
       for (const x0 of [xMin, xMax - 0.05]) b.box('wood', { xMin: x0, xMax: x0 + 0.05, yMin: 0.06, yMax: 0.9, zMin: zMax, zMax: zMax + 0.03 }, shade(WOOD_D, 0.9));   // Fase O: muntants de la cara (marquen les vores)
       break;
     }
-    case 'cabinet': { // armari baix de dues portes (la cara que mira `faces`)
-      b.box('wood', { xMin, xMax, yMin: 0.05, yMax: h, zMin, zMax }, WOOD_D);
+    case 'cabinet': { // armari baix: cos BUIT (parets, terra, sostre i prestatges); les dues portes són mòbils (buildCabinetDoors, Fase S)
+      const Q = cabinetFrame(item); const W = Q.W; const D = Q.D;
+      const cb = (u0, u1, v0, v1, y0, y1, key = 'wood', tint = WOOD_D) => b.box(key, Q.aabb(u0, u1, v0, v1, y0, y1), tint);
+      cb(-W / 2, W / 2, 0, D, 0.05, 0.09);                                  // terra
+      cb(-W / 2, -W / 2 + 0.04, 0, D, 0.09, h); cb(W / 2 - 0.04, W / 2, 0, D, 0.09, h);   // costats
+      cb(-W / 2 + 0.04, W / 2 - 0.04, D - 0.03, D, 0.09, h);               // fons
+      cb(-W / 2 + 0.04, W / 2 - 0.04, 0, D, h - 0.04, h);                  // sostre
+      for (const k of (h > 1.5 ? [1 / 3, 2 / 3] : [0.5])) cb(-W / 2 + 0.04, W / 2 - 0.04, 0.02, D - 0.03, h * k, h * k + 0.025, 'wood', shade(WOOD_D, 1.08));   // prestatges
       b.box('wood', { xMin: xMin - 0.02, xMax: xMax + 0.02, yMin: h, yMax: h + 0.04, zMin: zMin - 0.02, zMax: zMax + 0.02 }, WOOD_L);
       b.box('wood', { xMin: xMin + 0.03, xMax: xMax - 0.03, yMin: 0, yMax: 0.05, zMin: zMin + 0.03, zMax: zMax - 0.03 }, WOOD_D);
-      break; // les portes es dibuixen a continuació, segons `faces`
+      break;
     }
     case 'table': {
       b.box('wood', { xMin, xMax, yMin: h - 0.06, yMax: h, zMin, zMax }, WOOD_L);
@@ -3189,8 +3198,8 @@ function drawFramed(b, item) {
         b.box('bedding', { xMin: mx0, xMax: mx1, yMin: 0.3, yMax: 0.45, zMin: mz0, zMax: mz1 }, MATT);                                                      // matalàs gris
         b.box('bedding', { xMin: mx0 + 0.02, xMax: mx1 - 0.02, yMin: 0.45, yMax: 0.47, zMin: mz0 + 0.02, zMax: mz1 - 0.02 }, shade(MATT, 0.96));          // vora arrodonida
         b.box('bedding', { xMin: mx0 - 0.015, xMax: mx1 + 0.015, yMin: 0.47, yMax: 0.5, zMin: mz0 + 0.05, zMax: mz1 - 0.62 }, BLANKET);                    // manta gastada sobre els peus
-        b.box('bedding', { xMin: mx0 - 0.02, xMax: mx0 + 0.04, yMin: 0.36, yMax: 0.5, zMin: mz0 + 0.1, zMax: mz1 - 0.7 }, shade(BLANKET, 0.88));           // pestanya penjant a l'oest
-        b.box('bedding', { xMin: mx1 - 0.04, xMax: mx1 + 0.02, yMin: 0.33, yMax: 0.5, zMin: mz0 + 0.3, zMax: mz1 - 0.8 }, shade(BLANKET, 0.82));           // pestanya penjant a l'est (més llarga)
+        b.box('bedding', { xMin: mx0 - 0.035, xMax: mx0 - 0.015, yMin: 0.36, yMax: 0.5, zMin: mz0 + 0.1, zMax: mz1 - 0.7 }, shade(BLANKET, 0.88));           // pestanya penjant a l'oest (Fase S: tota fora de la manta, sense solapar-s'hi)
+        b.box('bedding', { xMin: mx1 + 0.015, xMax: mx1 + 0.035, yMin: 0.33, yMax: 0.5, zMin: mz0 + 0.3, zMax: mz1 - 0.8 }, shade(BLANKET, 0.82));           // pestanya penjant a l'est (més llarga)
         b.box('bedding', { xMin: mx0 + 0.1, xMax: mx1 - 0.18, yMin: 0.5, yMax: 0.53, zMin: mz0 + 0.45, zMax: mz0 + 0.8 }, shade(BLANKET, 1.08));          // arrugues
         b.box('bedding', { xMin: mx0 + 0.3, xMax: mx1 - 0.1, yMin: 0.5, yMax: 0.52, zMin: mz0 + 0.95, zMax: mz0 + 1.2 }, shade(BLANKET, 0.94));
         b.box('bedding', { xMin: mx0 - 0.01, xMax: mx1 + 0.01, yMin: 0.47, yMax: 0.5, zMin: mz1 - 0.6, zMax: mz1 - 0.5 }, SHEET);                          // llençol doblegat per sobre de la manta
@@ -3367,29 +3376,43 @@ function buildHouseDecor(mats, parent, flames) {
   b.box('wood', { xMin: 3.05, xMax: 3.95, yMin: 2.52, yMax: 2.56, zMin: 9.52, zMax: 9.58 }, WOOD_D);
   // Pis superior: gibrelles, cistell i una nina sobre el llit
   b.add('plain', new THREE.CylinderGeometry(0.16, 0.13, 0.12, 8), 4.8, up + 0.06, 13.4, { tint: 0x8a6a40 });
-  b.add('plain', new THREE.BoxGeometry(0.1, 0.18, 0.06), 3.1, up + 0.55, 14.2, { tint: 0x8a6a5a, rotY: 0.3 });
+  b.add('plain', new THREE.BoxGeometry(0.1, 0.18, 0.06), 3.1, up + 0.68, 14.2, { tint: 0x8a6a5a, rotY: 0.3 });   // Fase S: asseguda SOBRE el coixí (abans, mig enfonsada: 0,59 + 0,09)
   b.finish();
   parent.add(g);
 }
 
-// Portes de l'armari, segons la cara.
-function cabinetDoors(b, item) {
-  const f = item.visual.footprint; const h = item.visual.height;
-  const { xMin, xMax, zMin, zMax } = f;
-  const tint = shade(WOOD_L, 0.92);
-  if (item.faces === 'east' || item.faces === 'west') {
-    const x0 = item.faces === 'east' ? xMax : xMin - 0.025; const x1 = x0 + 0.025;
-    const zm = (zMin + zMax) / 2;
-    for (const [a, c] of [[zMin + 0.04, zm - 0.01], [zm + 0.01, zMax - 0.04]]) b.box('wood', { xMin: x0, xMax: x1, yMin: 0.1, yMax: h - 0.04, zMin: a, zMax: c }, tint);
-    const kx0 = item.faces === 'east' ? x1 : x0 - 0.025;
-    for (const z of [zm - 0.06, zm + 0.06]) b.box('plainD', { xMin: kx0, xMax: kx0 + 0.025, yMin: 0.7, yMax: 0.76, zMin: z - 0.02, zMax: z + 0.02 }, IRON_D);
-  } else {
-    const z0 = item.faces === 'south' ? zMax : zMin - 0.025; const z1 = z0 + 0.025;
-    const xm = (xMin + xMax) / 2;
-    for (const [a, c] of [[xMin + 0.04, xm - 0.01], [xm + 0.01, xMax - 0.04]]) b.box('wood', { xMin: a, xMax: c, yMin: 0.1, yMax: h - 0.04, zMin: z0, zMax: z1 }, tint);
-    const kz0 = item.faces === 'south' ? z1 : z0 - 0.025;
-    for (const x of [xm - 0.06, xm + 0.06]) b.box('plainD', { xMin: x - 0.02, xMax: x + 0.02, yMin: 0.7, yMax: 0.76, zMin: kz0, zMax: kz0 + 0.025 }, IRON_D);
+// ---------------------------------------------------------------------
+// ARMARIS OBRIBLES (Fase S). Els armaris baixos de les cases (tipus 'cabinet') tenen el cos buit i dues portes que giren sobre frontisses.
+// `cabinetFrame` dóna el sistema local de cada armari: u = costat (ample W), v = fondària des del davant (D), n = normal cap a fora de la cara.
+// ---------------------------------------------------------------------
+export function cabinetFrame(item) {
+  const f = item.visual.footprint; const cx = (f.xMin + f.xMax) / 2; const cz = (f.zMin + f.zMax) / 2;
+  const n = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] }[item.faces]; if (!n) fail(`${item.id}: cara desconeguda '${item.faces}'`);
+  const alongX = n[0] === 0; const W = alongX ? f.xMax - f.xMin : f.zMax - f.zMin; const D = alongX ? f.zMax - f.zMin : f.xMax - f.xMin;
+  const front = { x: cx + n[0] * D / 2, z: cz + n[1] * D / 2 }; const d = { x: n[1], z: -n[0] };   // d = direcció lateral (local +x de les portes)
+  const pt = (u, v) => ({ x: front.x + d.x * u - n[0] * v, z: front.z + d.z * u - n[1] * v });
+  const aabb = (u0, u1, v0, v1, y0, y1) => { const p = pt(u0, v0); const q = pt(u1, v1); return { xMin: Math.min(p.x, q.x), xMax: Math.max(p.x, q.x), yMin: y0, yMax: y1, zMin: Math.min(p.z, q.z), zMax: Math.max(p.z, q.z) }; };
+  return { W, D, n, d, front, pt, aabb, cx: front.x - n[0] * D / 2, cz: front.z - n[1] * D / 2 };
+}
+export const CABINET_VISUAL = { openAngle: 1.75, leafGap: 0.005 };
+function buildCabinetDoors(mats, parent) {
+  const handles = {}; const group = makeGroup('CabinetDoors', 'cabinets');
+  for (const item of FURNITURE.filter((q) => q.type === 'cabinet')) {
+    const Q = cabinetFrame(item); const h = item.visual.height; const up = item.level === 1 ? FLOORS.slabs.find((q) => q.buildingId === item.buildingId).y : 0;
+    const lw = Q.W / 2 - 0.04 - CABINET_VISUAL.leafGap; const tint = shade(WOOD_L, 0.92); const yaw = Math.atan2(-Q.d.z, Q.d.x); const leaves = [];
+    for (const sign of [1, -1]) {   // +1: frontissa a l'esquerra (−d), la porta s'estén cap a +d; −1: al revés
+      const leaf = new THREE.Group(); leaf.name = `CabinetLeaf-${item.id}-${sign > 0 ? 'L' : 'R'}`; leaf.userData.dynamic = true; leaf.userData.layoutId = item.id;
+      const lb = new Builder(leaf, mats, 7500 + sign + group.children.length * 3); const x0 = sign > 0 ? 0 : -lw; const x1 = sign > 0 ? lw : 0; const kx = sign > 0 ? lw - 0.07 : -lw + 0.05;
+      lb.box('wood', { xMin: x0, xMax: x1, yMin: 0.1, yMax: h - 0.04, zMin: 0.004, zMax: 0.029 }, tint);
+      lb.box('wood', { xMin: x0 + 0.06, xMax: x1 - 0.06, yMin: 0.16, yMax: h - 0.1, zMin: 0.029, zMax: 0.039 }, shade(WOOD_D, 1.1));   // plafó
+      lb.box('plainD', { xMin: kx, xMax: kx + 0.025, yMin: Math.min(0.7, h * 0.55), yMax: Math.min(0.7, h * 0.55) + 0.07, zMin: 0.039, zMax: 0.064 }, IRON_D);   // tirador
+      lb.finish();
+      const hp = Q.pt(-sign * (Q.W / 2 - 0.04), 0); leaf.position.set(hp.x, up, hp.z); leaf.rotation.y = yaw; group.add(leaf); leaves.push({ leaf, sign });
+    }
+    handles[item.id] = (p) => { const a = CABINET_VISUAL.openAngle * Math.max(0, Math.min(1, p)); for (const { leaf, sign } of leaves) { leaf.rotation.y = yaw - sign * a; } };
   }
+  parent.add(group);
+  return { group, setOpen(id, p) { if (handles[id]) handles[id](p); } };
 }
 
 // Mobles de totes les estances: una malla per material i per edifici. Retorna els controls dels elements mòbils.
@@ -3407,7 +3430,6 @@ function buildFurniture(mats, parent, opts, puzzle) {
       const up = item.level === 1 ? FLOORS.slabs.find((q) => q.buildingId === item.buildingId).y : 0;
       if (up) b.setFrame({ x: 0, y: up, z: 0, rotY: 0 });
       furnitureBody(b, item);
-      if (item.type === 'cabinet') cabinetDoors(b, item);
       if (up) b.setFrame(null);
       const f = item.visual.footprint;
       if (item.type === 'altar') {
@@ -4720,10 +4742,13 @@ function buildCemeteryWalls(mats, parent) {
     // Pedra de façana (peces sortints) a les dues cares, fora de les obertures
     const len = hi - lo; const count = Math.max(2, Math.round(len / 1.6));
     for (const outer of [false, true]) {
+      const placed = [];   // Fase S: sense blocs solapats (z-fighting)
       for (let k = 0; k < count; k++) {
         const bl = 0.4 + r() * 0.4; const bh = 0.25 + r() * 0.2; const u = lo + r() * (len - bl); const y = 0.15 + r() * (H - 0.3 - bh);
         if (inOpening(u, u + bl, 0.1)) continue;
         const tint = jit(0xe0dccf, 0.14, r);
+        if (placed.some((q) => u < q.u1 + 0.03 && u + bl > q.u0 - 0.03 && y < q.y1 + 0.03 && y + bh > q.y0 - 0.03)) continue;
+        placed.push({ u0: u, u1: u + bl, y0: y, y1: y + bh });
         if (outer) slab('stone', u, u + bl, y, y + bh, -thick - 0.04, -thick, tint); else slab('stone', u, u + bl, y, y + bh, 0, 0.04, tint);
       }
     }
@@ -4748,14 +4773,15 @@ function buildCemeteryWalls(mats, parent) {
     }
 
     // Molsa a la base i heura seca a les cares interiors; un parell de matolls secs
-    const shortFace = FACE_OF[inner];
+    const shortFace = FACE_OF[inner]; const mossSpans = []; const ivySpans = [];
     for (let k = 0; k < Math.max(2, Math.round(len / 4)); k++) {
       const u = lo + 0.8 + r() * (len - 1.6);
       if (inOpening(u - 0.7, u + 0.7, 0.2)) continue;
       b.setFrame(faceFrame(fp, shortFace, u));
-      const mw = 0.9 + r() * 0.6;
-      b.add('moss', new THREE.PlaneGeometry(mw, mw / 2), 0, mw / 4 + 0.02, 0.05, { tint: jit(0xffffff, 0.12, r) });
-      if (r() < 0.5) b.add('ivy', new THREE.PlaneGeometry(1.0, 1.9), 0, 1.2 + r() * 0.3, 0.05, { tint: jit(0x8a7c5c, 0.1, r) });
+      const mw = 0.9 + r() * 0.6; const mossTint = jit(0xffffff, 0.12, r);
+      // Fase S: la molsa i l'heura eren plans al mateix pla (0,05) i es solapaven → z-fighting. Ara l'heura va 1,2 cm més enfora i cap placa en solapa una altra del mateix tipus.
+      if (!mossSpans.some((q) => u - mw / 2 < q[1] + 0.02 && u + mw / 2 > q[0] - 0.02)) { mossSpans.push([u - mw / 2, u + mw / 2]); b.add('moss', new THREE.PlaneGeometry(mw, mw / 2), 0, mw / 4 + 0.02, 0.05, { tint: mossTint }); }
+      if (r() < 0.5) { const iy = 1.2 + r() * 0.3; const ivyTint = jit(0x8a7c5c, 0.1, r); if (!ivySpans.some((q) => u - 0.5 < q[1] + 0.02 && u + 0.5 > q[0] - 0.02)) { ivySpans.push([u - 0.5, u + 0.5]); b.add('ivy', new THREE.PlaneGeometry(1.0, 1.9), 0, iy, 0.062, { tint: ivyTint }); } }
       b.setFrame(null);
     }
     b.finish();
@@ -5779,6 +5805,7 @@ export function buildVillage(scene, options = {}) {
   const houseLights = opts.houseLights ? buildInteriorLights(root) : [];
   const secretDoor = buildSecretDoor(mats, root);
   const wardrobeDoors = buildWardrobeDoors(mats, root);   // Fase Q: portes giratòries de l'armari del susto
+  const cabinetDoors = buildCabinetDoors(mats, root);   // Fase S: portes giratòries dels armaris baixos de les cases
   const churchLight = buildChurchDecor(mats, root, opts);
   buildProps(mats, tex, root);
   const lanternLights = buildLanterns(mats, tex, root, opts);
@@ -5837,5 +5864,5 @@ export function buildVillage(scene, options = {}) {
     setContainerProgress: furniture.handles.setContainer,
     setKeyVisible: furniture.handles.setKeyVisible,
   };
-  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, wardrobe: wardrobeDoors || { setOpen() {}, setCandle() {} }, crypt, cemeteryGate, mausoleum, belfry, sewer, dispose };
+  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, wardrobe: wardrobeDoors || { setOpen() {}, setCandle() {} }, cabinets: cabinetDoors, crypt, cemeteryGate, mausoleum, belfry, sewer, dispose };
 }
