@@ -78,6 +78,7 @@ import { MAUSOLEUM, SLAB_PUZZLE, SLAB_MURAL, BELL_RELIEF } from './mausoleumData
 import { CRYPT_BRAZIERS, BRAZIER, BELFRY_SCONCE } from './lightPoints.js';
 import { NARRATIVE_DOCS } from './narrativeDocs.js'; import { withNarrativeOverrides } from './narrativeOverrides.js';
 import { CHEST_LID } from './chestLid.js';   // Fase H
+import { wallClearanceShift, rectsOf, CLEARANCE_TYPES } from './clearance.js';   // Fase S2
 import { MATERIALS_V2_ENABLED, REFINE, tuneLight } from './artDirection.js';   // Fase K: direcció artística PS2 (interruptor ?art=legacy)
 import { refineTexture } from './textureRefine.js';
 import { FOREST_RING } from './forestRingData.js';
@@ -3394,20 +3395,20 @@ export function cabinetFrame(item) {
   const aabb = (u0, u1, v0, v1, y0, y1) => { const p = pt(u0, v0); const q = pt(u1, v1); return { xMin: Math.min(p.x, q.x), xMax: Math.max(p.x, q.x), yMin: y0, yMax: y1, zMin: Math.min(p.z, q.z), zMax: Math.max(p.z, q.z) }; };
   return { W, D, n, d, front, pt, aabb, cx: front.x - n[0] * D / 2, cz: front.z - n[1] * D / 2 };
 }
-export const CABINET_VISUAL = { openAngle: 1.75, leafGap: 0.005 };
+export const CABINET_VISUAL = { openAngle: 1.48, leafGap: 0.005, hingeInset: 0.07 };   // Fase S2: 85° (abans 100°: la porta entrava 13 cm a la paret d'un costat) i frontissa a 7 cm del costat
 function buildCabinetDoors(mats, parent) {
   const handles = {}; const group = makeGroup('CabinetDoors', 'cabinets');
   for (const item of FURNITURE.filter((q) => q.type === 'cabinet')) {
     const Q = cabinetFrame(item); const h = item.visual.height; const up = item.level === 1 ? FLOORS.slabs.find((q) => q.buildingId === item.buildingId).y : 0;
-    const lw = Q.W / 2 - 0.04 - CABINET_VISUAL.leafGap; const tint = shade(WOOD_L, 0.92); const yaw = Math.atan2(-Q.d.z, Q.d.x); const leaves = [];
+    const lw = Q.W / 2 - CABINET_VISUAL.hingeInset - CABINET_VISUAL.leafGap; const tint = shade(WOOD_L, 0.92); const yaw = Math.atan2(-Q.d.z, Q.d.x); const leaves = [];
     for (const sign of [1, -1]) {   // +1: frontissa a l'esquerra (−d), la porta s'estén cap a +d; −1: al revés
       const leaf = new THREE.Group(); leaf.name = `CabinetLeaf-${item.id}-${sign > 0 ? 'L' : 'R'}`; leaf.userData.dynamic = true; leaf.userData.layoutId = item.id;
-      const lb = new Builder(leaf, mats, 7500 + sign + group.children.length * 3); const x0 = sign > 0 ? 0 : -lw; const x1 = sign > 0 ? lw : 0; const kx = sign > 0 ? lw - 0.07 : -lw + 0.05;
+      const lb = new Builder(leaf, mats, 7500 + sign + group.children.length * 3); const x0 = sign > 0 ? -0.03 : -lw; const x1 = sign > 0 ? lw : 0.03; /* la porta sobresurt 3 cm darrere la frontissa: tanca el forat fins al costat de l'armari */ const kx = sign > 0 ? lw - 0.07 : -lw + 0.05;
       lb.box('wood', { xMin: x0, xMax: x1, yMin: 0.1, yMax: h - 0.04, zMin: 0.004, zMax: 0.029 }, tint);
       lb.box('wood', { xMin: x0 + 0.06, xMax: x1 - 0.06, yMin: 0.16, yMax: h - 0.1, zMin: 0.029, zMax: 0.039 }, shade(WOOD_D, 1.1));   // plafó
       lb.box('plainD', { xMin: kx, xMax: kx + 0.025, yMin: Math.min(0.7, h * 0.55), yMax: Math.min(0.7, h * 0.55) + 0.07, zMin: 0.039, zMax: 0.064 }, IRON_D);   // tirador
       lb.finish();
-      const hp = Q.pt(-sign * (Q.W / 2 - 0.04), 0); leaf.position.set(hp.x, up, hp.z); leaf.rotation.y = yaw; group.add(leaf); leaves.push({ leaf, sign });
+      const hp = Q.pt(-sign * (Q.W / 2 - CABINET_VISUAL.hingeInset), 0); leaf.position.set(hp.x, up, hp.z); leaf.rotation.y = yaw; group.add(leaf); leaves.push({ leaf, sign });
     }
     handles[item.id] = (p) => { const a = CABINET_VISUAL.openAngle * Math.max(0, Math.min(1, p)); for (const { leaf, sign } of leaves) { leaf.rotation.y = yaw - sign * a; } };
   }
@@ -3901,8 +3902,9 @@ function buildSign(mats, p, seed) {
 
 function buildProps(mats, tex, parent) {
   const group = makeGroup('Props');
+  const solids = rectsOf([...BUILDINGS, ...WALLS, ...CEM_WALLS]);
   PROPS.forEach((p, i) => {
-    const seed = 5000 + i;
+    const seed = 5000 + i; const n0 = group.children.length;
     switch (p.type) {
       case 'fountain': group.add(buildFountain(mats, p, seed)); break;
       case 'tree': group.add(buildTree(mats, tex, p, seed)); break;
@@ -3921,6 +3923,11 @@ function buildProps(mats, tex, parent) {
       case 'crate': group.add(buildCrate(mats, p, seed)); break;
       case 'sign': group.add(buildSign(mats, p, seed)); break;
       default: fail(`${p.id}: tipus d'atrezzo desconegut '${p.type}'`);
+    }
+    // Fase S2: bancs i caixes enganxats a una paret/façana s'allunyen 9 cm (només el dibuix; el col·lisionador queda igual): els relleus (sòcol 7 cm, blocs 4 cm) els travessaven
+    if (CLEARANCE_TYPES.includes(p.type) && p.visual.footprint && p.visual.footprint.type === 'rect' && group.children.length > n0) {
+      const sh = wallClearanceShift(p.visual.footprint, solids.filter((q) => q !== p.visual.footprint)); const g = group.children[group.children.length - 1];
+      if (sh.dx || sh.dz) { g.position.x += sh.dx; g.position.z += sh.dz; }
     }
   });
   parent.add(group);

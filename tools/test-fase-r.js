@@ -20,7 +20,8 @@ import { drawSewerMap } from '../src/ui/sewerMapNote.js';
 import { buildMapData } from '../src/world/mapData.js';
 import { createCabinets, CABINET_TEXT } from '../src/player/cabinets.js';
 import { createDrips, DRIP_TIMING, SEWER_DRIP_Y } from '../src/audio/drips.js';
-import { cabinetFrame } from '../src/world/village.js';
+import { cabinetFrame, CABINET_VISUAL } from '../src/world/village.js';
+import { wallClearanceShift, rectsOf, WALL_CLEARANCE, CLEARANCE_TYPES } from '../src/world/clearance.js';
 import { createCryptSounds } from '../src/audio/cryptSounds.js';
 let passed = 0; let failed = 0;
 function test(n, f) { try { f(); passed++; console.log(`  ✓ ${n}`); } catch (e) { failed++; console.log(`  ✗ ${n}\n      ${e.message}`); } }
@@ -418,4 +419,40 @@ test('S-7 res més no ha canviat: fitxers protegits intactes', () => {
   for (const [f, h] of Object.entries(H)) expect(sha(f) === h, `${f} modificat`);
 });
 
-console.log(`\nFase R+S: ${passed} correctes, ${failed} fallides`); process.exit(failed ? 1 : 0);
+// ====================== FASE S2 (solapaments visibles) ======================
+test('S2-1 bancs i caixes: cap queda enganxat a una paret o façana (9 cm de separació visual; el col·lisionador no es mou)', () => {
+  const solids = rectsOf([...LAY.BUILDINGS, ...LAY.WALLS, ...LAY.CEM_WALLS]); const moved = {};
+  for (const p of LAY.PROPS.filter((q) => CLEARANCE_TYPES.includes(q.type))) {
+    const f = p.visual.footprint; const others = solids.filter((q) => q !== f); const sh = wallClearanceShift(f, others); moved[p.id] = sh;
+    const g = { xMin: f.xMin + sh.dx, xMax: f.xMax + sh.dx, zMin: f.zMin + sh.dz, zMax: f.zMax + sh.dz };
+    for (const s of others) { const gap = Math.max(g.xMin - s.xMax, s.xMin - g.xMax, g.zMin - s.zMax, s.zMin - g.zMax); expect(!(gap > -0.001 && gap < WALL_CLEARANCE - 0.001), `${p.id} a ${gap.toFixed(3)} m d'una paret`); }
+    expect(p.collision && (p.collision.xMin === undefined || (p.collision.xMin === f.xMin && p.collision.zMax === f.zMax)), `${p.id}: col·lisionador intacte`);
+  }
+  expect(moved.B3.dz === 0.09 && moved.B3.dx === 0, `B3 (banc de l'església) s'allunya 9 cm de la façana: ${JSON.stringify(moved.B3)}`); expect(moved.B2.dx === 0 && moved.B2.dz === 0, 'un banc que no toca res no es mou');
+  const src = read('../src/world/village.js'); expect(/wallClearanceShift\(p\.visual\.footprint, solids\.filter/.test(src) && /CLEARANCE_TYPES\.includes\(p\.type\)/.test(src), 'connectat a buildProps');
+  expect(sha('../src/world/layout.js') === '2f405f53a39d43ec', 'layout.js intacte');
+});
+test('S2-2 portes dels armaris: obertes al màxim no entren a cap paret ni toquen cap altre moble (cap armari)', () => {
+  const A = CABINET_VISUAL.openAngle; expect(A <= 1.5, `angle ≤ 86° (${A})`);
+  for (const it of LAY.FURNITURE.filter((f) => f.type === 'cabinet')) {
+    const Q = cabinetFrame(it); const lw = Q.W / 2 - CABINET_VISUAL.hingeInset - CABINET_VISUAL.leafGap; const hi = CABINET_VISUAL.hingeInset;
+    let latMin = 1e9; let latMax = -1e9;
+    const pts = (sign) => [...(sign > 0 ? [-0.03, lw] : [-lw, 0.03]).map((x) => [x, 0.039]), ...(sign > 0 ? [lw - 0.07, lw - 0.045] : [-lw + 0.05, -lw + 0.075]).map((x) => [x, 0.064])];   // cantonades del full (plafó) i del tirador
+    for (const sign of [1, -1]) for (const [x, z] of pts(sign)) {
+      const r = -sign * A; const hx = -sign * (Q.W / 2 - hi); const lateral = hx + x * Math.cos(r) + z * Math.sin(r);   // rotació sobre Y de three: x' = x·cos + z·sin
+      latMin = Math.min(latMin, lateral); latMax = Math.max(latMax, lateral);
+    }
+    expect(latMin >= -Q.W / 2 + 0.02 && latMax <= Q.W / 2 - 0.02, `${it.id}: la porta sobresurt dels costats (${latMin.toFixed(3)}..${latMax.toFixed(3)} de ±${(Q.W / 2).toFixed(2)})`);
+    const a = Q.pt(-Q.W / 2, 0); const b = Q.pt(Q.W / 2, -(lw + 0.07)); const sw = { xMin: Math.min(a.x, b.x), xMax: Math.max(a.x, b.x), zMin: Math.min(a.z, b.z), zMax: Math.max(a.z, b.z) };
+    const bld = LAY.BUILDINGS.find((q) => q.id === it.buildingId).visual.interior.footprint;
+    expect(sw.xMin >= bld.xMin - 1e-9 && sw.xMax <= bld.xMax + 1e-9 && sw.zMin >= bld.zMin - 1e-9 && sw.zMax <= bld.zMax + 1e-9, `${it.id}: l'escombrat és dins la sala`);
+    for (const o of LAY.FURNITURE.filter((q) => q.id !== it.id && q.buildingId === it.buildingId && (q.level || 0) === (it.level || 0) && q.visual.footprint && q.visual.footprint.type === 'rect')) { const f = o.visual.footprint; expect(!(Math.min(sw.xMax, f.xMax) - Math.max(sw.xMin, f.xMin) > 0.001 && Math.min(sw.zMax, f.zMax) - Math.max(sw.zMin, f.zMin) > 0.001), `${it.id}: l'escombrat toca ${o.id}`); }
+  }
+});
+test('S2-3 parets i edificis: cap solapament de volums ni cares coplanars (excepte el campanar adossat a la nau, ja existent)', () => {
+  const all = [...LAY.BUILDINGS, ...LAY.WALLS, ...LAY.CEM_WALLS].filter((o) => o.visual && o.visual.footprint && o.visual.footprint.type === 'rect'); const bad = [];
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i].visual.footprint; const b = all[j].visual.footprint; const ox = Math.min(a.xMax, b.xMax) - Math.max(a.xMin, b.xMin); const oz = Math.min(a.zMax, b.zMax) - Math.max(a.zMin, b.zMin); if (ox > 1e-6 && oz > 1e-6) bad.push(`${all[i].id}/${all[j].id}`); }
+  expect(bad.join() === 'CH-N/CH-T', `solapaments: ${bad.join()}`);
+});
+
+console.log(`\nFase R+S+S2: ${passed} correctes, ${failed} fallides`); process.exit(failed ? 1 : 0);

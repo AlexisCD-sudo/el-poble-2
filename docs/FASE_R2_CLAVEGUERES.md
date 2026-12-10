@@ -48,3 +48,10 @@ Només s'ha tocat el que demanava la ronda; cap canvi d'estil, il·luminació ge
 5. **Gotera** (`src/audio/drips.js`, so `drip` a `cryptSounds.js`): una gota amb eco suau cada 11–26 s (primera 4–9 s després d'entrar), només amb els peus per sota de y = −4,2 (clavegueres), només en temps de joc (en pausa no sona).
 
 Proves: `node tools/test-fase-r.js` → 58 correctes (R + S-1…S-7).
+
+## Fase S2 — Solapaments visibles (banc de l'església i armari)
+
+- **Banc B3 (davant la façana de l'església)** i altres objectes de fora enganxats a una paret (bancs B1, caixes CR1/CR2/CR3): la façana té un sòcol de 7 cm (0,6 m d'alt), els murs tenen blocs de 4 cm i el banc hi entrava. `src/world/clearance.js` (`wallClearanceShift`) calcula, a partir de les empremtes de `layout.js` (protegit), quant s'ha d'allunyar cada objecte (9 cm) i `buildProps` (village.js) en desplaça NOMÉS el dibuix; el col·lisionador queda igual.
+- **Portes dels armaris** (`buildCabinetDoors`): oberta a 100°, la porta de l'armari A-CAB (cantonada de la casa petita de l'oest, enganxat a la paret sud) entrava ~13 cm a la paret. Ara obren 85° (`CABINET_VISUAL.openAngle = 1,48`), la frontissa és a 7 cm del costat i la porta sobresurt 3 cm darrere la frontissa perquè tanqui bé. Prova S2-2: l'escombrat de cada porta (inclòs el tirador) queda dins l'armari i dins la sala i no toca cap altre moble.
+- **Revisió general**: prova S2-3 comprova que cap paret/edifici se solapa amb un altre (l'única excepció és el campanar adossat a la nau, anterior). Els mobles de dins toquen les parets interiors per les vores (0 cm) sense relleus que els travessin.
+- Fet servir `node tools/test-fase-r.js` → 61 correctes.
