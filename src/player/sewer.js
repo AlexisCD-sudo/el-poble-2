@@ -19,6 +19,8 @@ import {
   SEWER, BELL_GATE, SEWER_SCARES, SEWER_AREAS, SEWER_WALLS, SEWER_PROPS, SEWER_SLABS, SEWER_DOCS, SEWER_TEXT, GEARS, BIG_DOOR, SOLUTION,
   downHeights, ringGapIndices, DOOR_PLUG_DOWN, walkableAt,
 } from '../world/sewerData.js';
+import { GARDEN_ZONE, CHAMBER } from '../world/gardenData.js';   // Fase T / U
+import { validateGardenState } from './gardenPuzzle.js';
 
 const norm360 = (a) => ((a % 360) + 360) % 360;
 const smooth = (t) => t * t * (3 - 2 * t);
@@ -38,13 +40,16 @@ export const SEWER_SOCKET_IDS = BIG_DOOR.sockets.map((s) => s.id);
 export function validateSewerState(s) {
   const errs = []; const bad = (m) => errs.push(m);
   if (s === null || typeof s !== 'object' || Array.isArray(s)) return ['clavegueres invàlides'];
-  const { collected, placed, open, bells, scares } = s;
+  const { collected, placed, open, bells, scares, finale, garden } = s;
   if (!Array.isArray(collected) || !collected.every((g) => SEWER_GEAR_IDS.includes(g)) || new Set(collected).size !== collected.length) bad('rodes recollides invàlides');
   if (!Array.isArray(placed) || !placed.every((p) => SEWER_SOCKET_IDS.includes(p)) || new Set(placed).size !== placed.length) bad('forats omplerts invàlids');
   if (typeof open !== 'boolean') bad('porta gran invàlida');
   if (bells !== undefined && (!Array.isArray(bells) || !bells.every((b) => BELL_GATE.bells.includes(b)) || new Set(bells).size !== bells.length)) bad('campanes tocades invàlides');
   if (scares !== undefined && (!Array.isArray(scares) || !scares.every((q) => SEWER_SCARES.some((d) => d.id === q)) || new Set(scares).size !== scares.length)) bad('ensurts invàlids');
+  if (finale !== undefined && typeof finale !== 'boolean') bad('final de les clavegueres invàlid');   // Fase T: camp opcional (partides anteriors = seqüència sense veure)
+  if (garden !== undefined) for (const m of validateGardenState(garden, finale)) bad(m);   // Fase U: progrés del puzle del jardí (camp opcional)
   if (errs.length) return errs;
+  if (finale === true && !open) bad('seqüència final feta amb la porta gran tancada');
   if (placed.length > collected.length) bad('més rodes encaixades que recollides');
   if (!placed.every((p, i) => p === SOLUTION[i])) bad('forats omplerts en un ordre impossible (l\'ordre erroni retorna les rodes)');
   if (open && placed.length !== SOLUTION.length) bad('porta gran oberta sense les tres rodes');
@@ -100,6 +105,8 @@ export function createSewer(colliders, { B = BELFRY, S = SEWER, docs = SEWER_DOC
   let placedGears = [];                                  // id de la roda usada a cada forat omplert (mateix ordre que `placed`)
   const nextGear = () => collected.filter((g) => !placedGears.includes(g)).sort()[0] || null;
   const seenScares = new Set(); let scareNow = null;      // R3: ensurts ja disparats i l'ensurt en curs
+  let finaleSeen = false; let busyFn = () => false; let extra = null;     // Fase U: `extra` = puzle del jardí (snapshot/restore dins `sewer.garden`)
+      // Fase T: la seqüència de la sala final ja s'ha vist (es desa) i si hi ha una animació en curs que impedeix desar
   const rung = []; const gate = { state: 'closed', t: 0 };       // R2: campanes del campanar que han sonat i reixa de la sala D
   const gateOpen = () => rung.length >= BELL_GATE.bells.length;
   const syncGate = () => { gatePlug.enabled = gate.state !== 'open'; };
@@ -147,6 +154,10 @@ export function createSewer(colliders, { B = BELFRY, S = SEWER, docs = SEWER_DOC
       if (gateOpen() && gate.state === 'closed') { gate.state = 'opening'; gate.t = 0; say(SEWER_TEXT.gateOpens, 7); events.push({ type: 'gate' }); }
       return true;
     },
+    get finaleSeen() { return finaleSeen; },
+    setFinaleSeen(v) { finaleSeen = !!v; },
+    setBusy(fn) { busyFn = fn; },
+    setExtra(ext) { extra = ext; },
     drainEvents() { const e = events.slice(); events.length = 0; return e; },
     // R3: ensurt en curs (o null): { id, type, p 0..1, x, y, z, dx, dz } per dibuixar-lo (ratpenat, ombra)
     scare() {
@@ -196,8 +207,8 @@ export function createSewer(colliders, { B = BELFRY, S = SEWER, docs = SEWER_DOC
       list.push(...api.targets(gameplay.reader));
     },
     // ---------------------------------------------------------------- desar / carregar
-    isSettled: () => door.state !== 'opening' && gate.state !== 'opening',
-    snapshot: () => ({ collected: collected.slice(), placed: placed.slice(), open: door.state !== 'closed', bells: rung.slice(), scares: [...seenScares] }),
+    isSettled: () => door.state !== 'opening' && gate.state !== 'opening' && !busyFn(),
+    snapshot: () => ({ collected: collected.slice(), placed: placed.slice(), open: door.state !== 'closed', bells: rung.slice(), scares: [...seenScares], ...(finaleSeen ? { finale: true } : {}), ...(extra && extra.dirty ? { garden: extra.snapshot() } : {}) }),
     restore(s) {
       const snap = s || { collected: [], placed: [], open: false };
       collected.length = 0; collected.push(...snap.collected);
@@ -206,6 +217,8 @@ export function createSewer(colliders, { B = BELFRY, S = SEWER, docs = SEWER_DOC
       door.state = snap.open ? 'open' : 'closed'; door.t = snap.open ? BIG_DOOR.openSeconds : 0;
       seenScares.clear(); for (const q of snap.scares || []) seenScares.add(q); scareNow = null;
       rung.length = 0; rung.push(...(snap.bells || [])); gate.state = gateOpen() ? 'open' : 'closed'; gate.t = gate.state === 'open' ? BELL_GATE.openSeconds : 0; syncGate();
+      finaleSeen = snap.finale === true && snap.open === true;
+      if (extra) extra.restore(finaleSeen && snap.garden ? snap.garden : null);
       msg.text = ''; msg.ttl = 0; events.length = 0; syncDoor();
     },
     // Envolta `gameplay` perquè desar/carregar incloguin les clavegueres sense tocar puzzle.js.
@@ -216,7 +229,7 @@ export function createSewer(colliders, { B = BELFRY, S = SEWER, docs = SEWER_DOC
         restore: (st) => { gameplay.restore(st); api.restore(st.sewer || null); },
       };
     },
-    saveDefs: { validate: validateSewerState, zone: inSewerZone, vault: SEWER_AREAS.find((a) => a.id === 'S-BUIDA'), doorX: BIG_DOOR.x },
+    saveDefs: { validate: validateSewerState, zone: inSewerZone, vault: SEWER_AREAS.find((a) => a.id === 'S-BUIDA'), doorX: BIG_DOOR.x, garden: GARDEN_ZONE, chamber: CHAMBER.interior },
   };
   syncDoor(); syncGate();
   return api;

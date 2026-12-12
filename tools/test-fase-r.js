@@ -196,7 +196,7 @@ test('G1 el poble es construeix (three de proves) amb les clavegueres fora de ro
 });
 test('G2 el forat del terra de la torre i el de l\'herba coincideixen amb el pou (main.js i village.js)', () => {
   const m = read('../src/main.js'); const v = read('../src/world/village.js');
-  expect(/createGroundGeometry\(200, \[CRYPT\.shaft\.hole, BELFRY\.tower\.interior\]\)/.test(m), 'forat de l\'herba'); expect(/downHole\(B\)/.test(v) && /sh\.holes\.push\(hp\)/.test(v), 'forat al terra del campanar');
+  expect(/createGroundGeometry\(200, \[CRYPT\.shaft\.hole, BELFRY\.tower\.interior, WELL_HOLE\]\)/.test(m), 'forat de l\'herba'); expect(/downHole\(B\)/.test(v) && /sh\.holes\.push\(hp\)/.test(v), 'forat al terra del campanar');
 });
 test('G3 main.js: ≤ 998 línies, clavegueres connectades (col·lisions, terres, documents, objectius, llum, desat, so)', () => {
   const m = read('../src/main.js'); const nl = m.split('\n').length - 1; expect(nl <= 998, `línies ${nl}`);

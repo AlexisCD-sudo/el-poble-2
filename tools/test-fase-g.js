@@ -182,7 +182,7 @@ ok(/audio\.update\(gdt/.test(main), 'I5 main.js: audio.update dins del bloc de j
 ok(/audio:\s*\{\s*get:/.test(main) && /'so', 'So'/.test(menu) && /model\.audio/.test(menu), 'I6 menú de pausa: pestanya «So» connectada');
 ok(!/[0-9]/.test(menu.match(/function renderSound[\s\S]*?\n  }\n/)[0].replace(/\$\{[^}]*\}|data-step|k = 1|k <= 5|k <= cur|String\(k\)|grau \$\{k\}|k\+\+|cur === 0|'0'|Number\(/g, '').match(/'[^']*'/g).join('')), 'I7 la pestanya «So» no mostra xifres (la font no té zero)');
 const exts = []; (function walk(d) { for (const f of fs.readdirSync(d, { withFileTypes: true })) { if (f.name === 'node_modules' || f.name.startsWith('.')) continue; const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/\.(mp3|ogg|wav|flac|m4a|aac)$/i.test(f.name)) exts.push(p); } })(ROOT);
-ok(exts.length === 10 && exts.every((e) => /public[\\/]audio[\\/]/.test(e)), `I8 Fase P: només els 10 .mp3 aportats per l'usuari, a public/audio: ${exts.length}`);
+ok(exts.length === 12 && exts.every((e) => /public[\\/]audio[\\/]/.test(e)), `I8 Fase P: només els 10 .mp3 anteriors + els 2 de la Fase U (finale-intriga-1, finale-cop), a public/audio: ${exts.length}`);
 const cs = read('src/audio/cryptSounds.js'); ok(/Fase G: si es passa un motor compartit/.test(cs) && cs.includes('bellLarge(t) { bell(196, 7, 0.42, t); tone(98, t, 6, 0.2'), 'I9 cryptSounds: sons de les campanes intactes');
 
 // ===== J. Vent de l'exterior: calma i ràfegues suaus (Fase G.1) =====

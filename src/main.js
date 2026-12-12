@@ -1,7 +1,7 @@
 
 import * as THREE from 'three';
 import { buildVillage, createGroundGeometry } from './world/village.js';
-import { buildColliders, movePlayer, createMoveResult } from './player/collisions.js';
+import { buildColliders, movePlayer, createMoveResult, makeCollider } from './player/collisions.js';
 import { createSwingDoor } from './player/doors.js';
 import { createGameplay, KEY_DESCRIPTIONS } from './player/puzzle.js';
 import { createHouseDoor } from './player/houseDoors.js';
@@ -12,7 +12,7 @@ import { installTheme, FONT_PIXEL, TEXT_MIN, PIXEL_GRID, COLORS } from './ui/the
 import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js'; import { LEGACY_WORLD, lightScale, tunedLights } from './world/artDirection.js'; import { createFlashlight } from './player/flashlight.js';   // Fase N: llanterna.   // Fase K: direcció artística PS2 (?art=legacy)
 import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (porta amb KEY-C, trencaclosques de lloses, cambra i clau)
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
-import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
+import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { createFinale } from './player/finale.js'; import { createGardenPuzzle } from './player/gardenPuzzle.js'; import { createFinaleDirector, ladderTarget } from './player/finaleDirector.js'; import { gardenColliders, WELL_HOLE, FINALE_FILES } from './world/gardenData.js'; import { createSwing, createGardenAmbience } from './audio/gardenAmbience.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
 import { BELFRY, belfryLightPlan } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
 import { createNoteView, createReadView } from './ui/noteView.js'; import { createSewerMapNote } from './ui/sewerMapNote.js'; import { createGamepad } from './input/gamepad.js'; import { withNarrativeOverrides } from './world/narrativeOverrides.js';
@@ -388,7 +388,7 @@ window.addEventListener('pagehide', () => sky.dispose());
 // MeshLambertMaterial és més lleuger que MeshStandardMaterial:
 // ideal per a la teva AMD Radeon HD 6770M.
 const ground = new THREE.Mesh(
-  createGroundGeometry(200, [CRYPT.shaft.hole, BELFRY.tower.interior]), // Fase D.3: terra 200×200 amb el forat de l'escala de la cripta; Fase R: i el de l'interior del campanar (baixada a les clavegueres)
+  createGroundGeometry(200, [CRYPT.shaft.hole, BELFRY.tower.interior, WELL_HOLE]), // Fase D.3: terra 200×200 amb el forat de l'escala de la cripta; Fase R: i el de l'interior del campanar (baixada a les clavegueres)
   new THREE.MeshLambertMaterial({ color: 0x2b2f38 })
 );
 ground.rotation.x = -Math.PI / 2; // El plànol és vertical per defecte; el posem horitzontal
@@ -803,7 +803,7 @@ function updateHud() { // indicació d'E, missatge i inventari
   const locked = document.pointerLockElement === renderer.domElement;
   const hintText = locked && slab.state === 'on' ? (mausoleum.puzzle.solved ? '' : 'Arrossega les lloses al forat - R - reiniciar - E - sortir') : locked && slab.state !== 'off' ? '' : locked ? (gameplay.prompt || gameplay.hint(camera.position.x, camera.position.z)) : ''; // sense objectiu: indicació discreta de l'altar (D.3)
   if (doorHint.textContent !== hintText) { doorHint.textContent = hintText; doorHint.style.display = hintText ? 'block' : 'none'; }
-  const msgText = gameplay.message || sewer.message || cabinets.message;
+  const msgText = gameplay.message || sewer.message || cabinets.message || gardenPuzzle.message;
   if (messageBox.textContent !== msgText) { messageBox.textContent = msgText; messageBox.style.display = msgText ? 'block' : 'none'; }
   const inv = gameplay.inventory.list();
   const invText = inv.length ? `Inventari - ${inv.map((i) => i.name).join(' · ')}   (${inv.length}/${KEYS.length + 1 + (gameplay.inventory.has(MAUSOLEUM.key.id) ? 1 : 0)} claus)` : '';
@@ -872,7 +872,7 @@ function updatePlayer(dt) {
   cryptFrame(dt, gameTime);
   syncCryptVisual(camera.position.x, camera.position.z, -Math.sin(yaw), -Math.cos(yaw));
   trackProgress();
-  updateHud();
+  updateHud(); finaleDir.update(dt); gardenPuzzle.update(dt); if (village.garden) village.garden.setPuzzle(gardenPuzzle.view());   // Fase T: seqüència final / pou / jardí (pot forçar la pose del jugador)
 
   // Apliquem la rotació a la càmera.
   camera.rotation.y = yaw;
@@ -908,7 +908,7 @@ function setPose(p) {
   const fl = floors.resolve(p.x, p.z, p.level, p.feetY); feetY = fl.y; playerLevel = fl.level; belfry.setPlayerY(feetY);   // l'alçada surt del terra, no de la dada desada
   eyeY = feetY + EYE_HEIGHT; camera.position.y = eyeY;
   velocity.set(0, 0, 0);
-  camera.rotation.y = yaw; camera.rotation.x = pitch;
+  camera.rotation.y = yaw; camera.rotation.x = pitch; finaleDir.reset(p);   // Fase U: la fase de la seqüència final depèn d'on s'apareix (sala o jardí)
 }
 const mapFlags = () => ({ sdOpen: gameplay.secretDoor.state === 'open', cemeteryOpen: cemeteryGate.isOpen() }); // Fase D.4: el cementiri és accessible quan la reixa és oberta
 function trackProgress() { // documents descoberts i zones del mapa (cada fotograma de joc; molt barat)
@@ -958,7 +958,7 @@ const audio = createAudioSystem({   // Fase G: ambients, passos, sons d'interacc
   engine: audioEngine, cryptSounds, samples, game: gameplay, secretKeys: SECRET_DOOR.slots.map((q) => q.key), containerKinds: Object.fromEntries(KEYS.map((k) => [k.container, k.reveal])),
   classifier: createZoneClassifier({ zones: mapData.zones, mausoleum: MAUSOLEUM, belfry: BELFRY }),
   flags: () => ({ slabOn: slab.state !== 'off', mauSolved: mausoleum.puzzle.solved, mauSecret: mausoleum.secretOpen(), bells: belfry.solved, sd: gameplay.secretDoor.state === 'open', crypt: gameplay.crypt.puzzle.solved() }),
-}); const wardrobe = createWardrobe({ samples, sfx: audio.sfx, ui: village.wardrobe }); gameplay.targets.push(wardrobe.target); const cabinets = createCabinets({ furniture: FURNITURE, sfx: audio.sfx }); gameplay.targets.push(...cabinets.targets); const drips = createDrips();   // Fase P: armari del susto (pis de dalt de la casa C); Fase S: armaris obribles
+}); const wardrobe = createWardrobe({ samples, sfx: audio.sfx, ui: village.wardrobe }); gameplay.targets.push(wardrobe.target); const cabinets = createCabinets({ furniture: FURNITURE, sfx: audio.sfx }); gameplay.targets.push(...cabinets.targets); const drips = createDrips(); const finale = createFinale(); const forcePose = (p) => { camera.position.set(p.x, p.eyeY, p.z); eyeY = p.eyeY; feetY = p.feetY; playerLevel = p.level; yaw = p.yaw; pitch = p.pitch; velocity.set(0, 0, 0); belfry.setPlayerY(feetY); }; colliders.push(...gardenColliders(makeCollider)); gameplay.targets.push(ladderTarget(finale, getPose)); const gardenPuzzle = createGardenPuzzle({ sfx: audio.sfx, sounds: cryptSounds, colliders }); gameplay.targets.push(...gardenPuzzle.targets); sewer.setExtra(gardenPuzzle); sewer.setBusy(() => finale.busy || gardenPuzzle.busy); const finaleDir = createFinaleDirector({ finale, garden: village.garden, swing: createSwing(), ambience: createGardenAmbience(), flashlight, light: cryptVisual.light, sounds: cryptSounds, fsamples: createSamples(audioEngine, { files: FINALE_FILES }), sewer, read: () => ({ x: camera.position.x, z: camera.position.z, feetY, yaw, pitch, villageVisible: village.root.visible }), force: forcePose });   // Fase T: seqüència final, pou i jardí   // Fase P: armari del susto (pis de dalt de la casa C); Fase S: armaris obribles
 // Eina de depuració per a proves en navegador (consola: window.__forgottenVillage); el joc no la fa servir
 window.__forgottenVillage = { audio, pause, documents, mausoleum, belfry, slab, getPose, setPose, refreshWorld, doSave, doLoad, gameplay, mapProgress, get gameTime() { return gameTime; } };
 

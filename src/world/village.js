@@ -79,6 +79,8 @@ import { CRYPT_BRAZIERS, BRAZIER, BELFRY_SCONCE } from './lightPoints.js';
 import { NARRATIVE_DOCS } from './narrativeDocs.js'; import { withNarrativeOverrides } from './narrativeOverrides.js';
 import { CHEST_LID } from './chestLid.js';   // Fase H
 import { wallClearanceShift, rectsOf, CLEARANCE_TYPES } from './clearance.js';   // Fase S2
+import { buildGarden } from './garden.js';   // Fase T: pou, jardí posterior i sala final (grups propis, FORA de `root`)
+import { gardenClearsTree } from './gardenData.js';
 import { MATERIALS_V2_ENABLED, REFINE, tuneLight } from './artDirection.js';   // Fase K: direcció artística PS2 (interruptor ?art=legacy)
 import { refineTexture } from './textureRefine.js';
 import { FOREST_RING } from './forestRingData.js';
@@ -2554,6 +2556,7 @@ function buildForest(mats, parent) {
 function buildForestRing(mats, parent) {
   const group = makeGroup('ForestRing', 'FOREST-RING'); const cells = new Map();
   FOREST_RING.trees.forEach(([x, z, kind, v], i) => {
+    if (gardenClearsTree(x, z, kind, v)) return;   // Fase U: cap avet del bosc dins el jardí ni la cambra
     const key = cellKey(x, z);
     if (!cells.has(key)) { const g = makeGroup(`Ring-${key}`, `FR-${key}`); cells.set(key, { g, b: new Builder(g, mats, FOREST_RING.seed + cells.size * 31) }); group.add(g); }
     const b = cells.get(key).b; const rnd = b.rnd; const tint = (k) => jit(k, 0.18, rnd); const P = treeParams(kind, v);
@@ -5822,6 +5825,7 @@ export function buildVillage(scene, options = {}) {
   const mausoleum = opts.cemetery ? buildMausoleumMechanism(mats, scene) : null; // Fase E: FORA de `root` (grup propi, com la cripta): no compta al poble ni al cementiri
   const belfry = opts.belfry !== false ? buildBelfryInterior(mats, scene) : null; // Fase F: interior del campanar, FORA de `root` (no compta a stats.triangles del poble)
   const sewer = opts.belfry !== false ? buildSewer(mats, scene) : null;           // Fase R: clavegueres (pou, túnels, sales, porta gran), FORA de `root`
+  const garden = opts.belfry !== false ? buildGarden({ mats, parent: scene, H: { Builder, makeGroup, jit, texBox, TILE, addLimb, cemDeadTree, mulberry32 } }) : null;   // Fase T: jardí posterior + sala final, FORA de `root`
   const forestRing = buildForestRing(mats, scene);                                  // Fase N: bosc al voltant del poble, FORA de `root`
   const narrative = buildNarrativeProps(mats, scene);                              // Fase I: papers i suports nous, FORA de `root` (no compta a stats.triangles)
   const crypt = opts.cemetery && opts.crypt !== false ? buildCrypt(mats, scene) : null; // Fase D.3: FORA de `root` (no compta a stats.triangles)
@@ -5855,6 +5859,7 @@ export function buildVillage(scene, options = {}) {
     if (crypt) crypt.dispose();
     if (belfry) belfry.dispose();
     if (sewer) sewer.dispose();
+    if (garden) garden.dispose();
     if (mausoleum) { mausoleum.group.removeFromParent(); mausoleum.dispose(); }
     narrative.dispose(); forestRing.dispose();
     root.removeFromParent();
@@ -5871,5 +5876,5 @@ export function buildVillage(scene, options = {}) {
     setContainerProgress: furniture.handles.setContainer,
     setKeyVisible: furniture.handles.setKeyVisible,
   };
-  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, wardrobe: wardrobeDoors || { setOpen() {}, setCandle() {} }, cabinets: cabinetDoors, crypt, cemeteryGate, mausoleum, belfry, sewer, dispose };
+  return { root, lanternLights, interiorLights: [...(churchLight ? [churchLight] : []), ...houseLights], stats, doors: doorHandles, puzzle, wardrobe: wardrobeDoors || { setOpen() {}, setCandle() {} }, cabinets: cabinetDoors, crypt, cemeteryGate, mausoleum, belfry, sewer, garden, dispose };
 }

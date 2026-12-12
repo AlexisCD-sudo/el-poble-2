@@ -49,7 +49,7 @@ export function createSamples(engine, { baseUrl = null, fetchFn = null, files = 
   }
   engine.onReady(() => load());
   return {
-    ids: Object.keys(files), has: (id) => buffers.has(id), get loaded() { return loaded; }, get failed() { return failed; },
+    ids: Object.keys(files), has: (id) => buffers.has(id), duration: (id) => (buffers.has(id) ? buffers.get(id).duration || 0 : 0),   get loaded() { return loaded; }, get failed() { return failed; },
     load,
     // Efecte d'un sol cop. false = encara no carregat (el director fa servir el so sintetitzat).
     play(id, { vol = 1, bus = 'sfx' } = {}) {

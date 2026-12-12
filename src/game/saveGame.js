@@ -182,6 +182,10 @@ export function validateSave(data, defs) {
       if ((inZone || progress) && !belOpen) errors.push('clavegueres sense la porta del campanar oberta');
       const V = defs.SEWER.vault;
       if (V && pl && !(sew && sew.open) && pl.x < defs.SEWER.doorX && pl.x > V.xMin && pl.z > V.zMin && pl.z < V.zMax) errors.push('jugador a la sala buida amb la porta gran tancada');
+      const G = defs.SEWER.garden;   // Fase T: al jardí del pou només s'hi arriba pujant per l'escala de la sala final (després de la seqüència)
+      if (G && pl && pl.level === 0 && pl.x > G.xMin && pl.x < G.xMax && pl.z > G.zMin && pl.z < G.zMax && !(sew && sew.finale === true)) errors.push('jugador al jardí del pou sense haver acabat la seqüència final');
+      const Ch = defs.SEWER.chamber;   // Fase U: la cambra del jardiner només és accessible un cop la porta secreta ha baixat
+      if (Ch && pl && pl.level === 0 && pl.x > Ch.xMin && pl.x < Ch.xMax && pl.z > Ch.zMin && pl.z < Ch.zMax && !(sew && sew.garden && sew.garden.door === true)) errors.push('jugador a la cambra del jardiner amb la porta tancada');
     }
     const crypticProgress = cr.solved || cr.keyTaken || cr.sarc !== 'locked' || cr.discTurns.some((t) => t > 0);
     if (crypticProgress && sd.state !== 'open') errors.push('progrés a la cripta amb la porta secreta tancada');

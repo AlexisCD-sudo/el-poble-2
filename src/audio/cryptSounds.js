@@ -6,7 +6,7 @@
 // Fase G: si es passa un motor compartit (`engine`), el context i el canal d'efectes són els seus (un sol AudioContext per a tot el joc, amb
 // volum propi i pausa). Sense motor es comporta exactament com abans. Cap so no s'ha canviat.
 export function createCryptSounds(engine = null, { override = null } = {}) {   // Fase P: `override(nom)` → true = ja ha sonat un fitxer en lloc de la síntesi
-  let ctx = null; let master = null; let failed = false;
+  let ctx = null; let master = null; let failed = false; let VOL = 1;   // Fase T: volum relatiu del so que sona (play(nom, vol))
   function ensure() {
     if (engine) {
       if (!engine.ready) { if (!engine.unlock()) return null; }
@@ -32,12 +32,12 @@ export function createCryptSounds(engine = null, { override = null } = {}) {   /
   function tone(freq, t0, dur, peak, type = 'sine', slideTo = null) {
     const o = ctx.createOscillator(); const g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(freq, t0);
     if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-    env(g, t0, 0.01, dur * 0.3, dur * 0.7, peak); o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
+    env(g, t0, 0.01, dur * 0.3, dur * 0.7, peak * VOL); o.connect(g); g.connect(master); o.start(t0); o.stop(t0 + dur + 0.05);
   }
   function filtered(seconds, t0, type, f0, f1, peak, attack = 0.05) {
     const src = noise(seconds); const f = ctx.createBiquadFilter(); const g = ctx.createGain();
     f.type = type; f.frequency.setValueAtTime(f0, t0); f.frequency.linearRampToValueAtTime(f1, t0 + seconds);
-    env(g, t0, attack, seconds * 0.5, seconds * 0.5 - attack, peak); src.connect(f); f.connect(g); g.connect(master); src.start(t0); src.stop(t0 + seconds);
+    env(g, t0, attack, seconds * 0.5, seconds * 0.5 - attack, peak * VOL); src.connect(f); f.connect(g); g.connect(master); src.start(t0); src.stop(t0 + seconds);
   }
   // Campana: parcials no harmònics (to amb brillantor de bronze); cada parcial decau més ràpid com més aguda.
   function bell(f, dur, peak, t) {
@@ -67,6 +67,16 @@ export function createCryptSounds(engine = null, { override = null } = {}) {   /
     sting(t) { tone(55, t, 3.4, 0.45, 'sine', 62); tone(58, t, 3.4, 0.3, 'sawtooth', 66); tone(466, t + 0.6, 2.6, 0.09, 'triangle', 622); tone(494, t + 0.6, 2.6, 0.09, 'triangle', 659); filtered(3.2, t, 'lowpass', 160, 700, 0.35, 1.6); },   // pujada de música greu i desafinada
     // --- Fase S: gotera de les clavegueres (una sola gota amb un eco suau; el to varia una mica cada vegada) ---
     drip(t) { const f = 820 + Math.random() * 520; tone(f, t, 0.1, 0.13, 'sine', f * 0.5); tone(f * 1.5, t + 0.005, 0.05, 0.04, 'sine', f * 0.8); filtered(0.05, t, 'bandpass', 3200, 1800, 0.035, 0.002); tone(f * 0.96, t + 0.24, 0.09, 0.05, 'sine', f * 0.48); tone(f * 0.92, t + 0.47, 0.08, 0.022, 'sine', f * 0.46); },
+    // --- Fase T: jardí del pou i escala (tots discrets) ---
+    creak(t) { const f = 330 + Math.random() * 90; tone(f, t, 0.6, 0.05, 'sawtooth', f * 0.62); tone(f * 1.5, t + 0.04, 0.5, 0.025, 'square', f * 0.9); filtered(0.55, t, 'bandpass', 1500, 700, 0.05, 0.08); },   // ferro vell que grinyola (el volum el dóna la distància)
+    wind(t) { filtered(3.6, t, 'bandpass', 380, 240, 0.11, 1.4); filtered(3.2, t + 0.3, 'lowpass', 260, 140, 0.09, 1.2); },                                          // ràfega suau i greu
+    branch(t) { tone(150, t, 0.9, 0.05, 'sawtooth', 96); filtered(0.7, t, 'bandpass', 900, 420, 0.05, 0.12); filtered(0.07, t + 0.55, 'bandpass', 2400, 1500, 0.04, 0.004); },   // una branca seca que gemega i fa un clic
+    distant(t) { filtered(1.3, t, 'lowpass', 180, 70, 0.16, 0.2); tone(62, t + 0.05, 1.1, 0.06, 'sine', 48); },                                                     // un cop sord molt llunyà
+    rung(t) { const f = 700 + Math.random() * 160; tone(f, t, 0.16, 0.08, 'triangle', f * 0.8); tone(f * 2.3, t, 0.09, 0.03, 'sine'); filtered(0.05, t, 'bandpass', 2600, 1800, 0.05, 0.002); },   // clac metàl·lic d'un travesser
+    // --- Fase U: sons de reserva de la seqüència final (si els .mp3 de public/audio no hi són) ---
+    intrigue(t) { tone(55, t, 3.0, 0.09, 'sine', 48); filtered(3.0, t, 'lowpass', 220, 90, 0.1, 1.2); tone(311, t + 0.8, 2.0, 0.018, 'triangle', 294); },
+    intrigue2(t) { tone(46, t, 3.0, 0.1, 'sine', 40); filtered(3.0, t, 'bandpass', 160, 70, 0.08, 1.0); tone(233, t + 1.2, 1.6, 0.015, 'triangle', 220); },
+    boom(t) { tone(48, t, 1.8, 0.35, 'sine', 30); filtered(1.4, t, 'lowpass', 260, 60, 0.4, 0.01); filtered(0.25, t, 'bandpass', 1800, 600, 0.12, 0.002); },
     wrong(t) { tone(247, t, 1.1, 0.12, 'triangle', 233); filtered(0.5, t, 'lowpass', 600, 150, 0.2, 0.02); },        // so apagat: fora de to
     resonance(t) {                                                                                                     // ressonància profunda que travessa el poble
       bell(196, 9, 0.35, t); bell(392, 8, 0.2, t + 0.05); bell(880, 7, 0.12, t + 0.1);
@@ -75,10 +85,10 @@ export function createCryptSounds(engine = null, { override = null } = {}) {   /
     },
   };
   return {
-    play(name) {
-      const c = ensure(); if (!c || !SOUNDS[name]) return;
+    play(name, vol = 1) {
+      if (!(vol > 0.02) || !SOUNDS[name]) return; const c = ensure(); if (!c) return;
       try { if (override && override(name)) return; } catch (e) { /* cau a la síntesi */ }
-      try { if (c.state === 'suspended') c.resume(); SOUNDS[name](c.currentTime + 0.01); } catch (e) { /* sense so: no és crític */ }
+      try { if (c.state === 'suspended') c.resume(); VOL = Math.min(1, vol); SOUNDS[name](c.currentTime + 0.01); } catch (e) { /* sense so: no és crític */ } VOL = 1;
     },
     available: () => !failed,
     names: () => Object.keys(SOUNDS),     // Fase G: llista dels sons existents (per a les proves i el mapa de so → esdeveniment)
