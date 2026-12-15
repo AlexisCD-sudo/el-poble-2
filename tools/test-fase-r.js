@@ -240,11 +240,11 @@ test('H4 cap nínxol davant una entrada (corredor que toca la sala): el filtre e
   expect(/SewerBellGate/.test(v) && /\['small', -32\.45/.test(v) && /\['large', -32\.0/.test(v) && /\['medium', -31\.55/.test(v), 'tres campanes a la reixa');
   expect(/FG-RING-/.test(v) && /FG-BIG-UP/.test(v) && /ghostMat/.test(v), 'engranatges fixos i marca dels forats');
 });
-test('H5 el sòcol de la torre ja no és un bloc massís (no tapa el forat de baixada) i el cartell del campanar és a la paret oest amb les dues línies', () => {
+test('H5 el sòcol de la torre ja no és un bloc massís (no tapa el forat de baixada) i el cartell del campanar és a la columna central amb les dues línies', () => {
   const v = read('../src/world/village.js'); expect(!/b\.box\('stone', \{ xMin: fp\.xMin - 0\.07, xMax: nave \? bodyXMax : fp\.xMax \+ 0\.07, yMin: 0, yMax: 0\.6/.test(v), 'sòcol massís');
   expect(/el sòcol és un anell/.test(v), 'anell'); expect(/line\('<-- CAMPANES', 3\); line\('--> CLAVEGUERES', 11\)/.test(v), 'línies del cartell');
   const letters = new Set([...'CAMPANES', ...'CLAVEGUERES']); const m = v.match(/const SIGN_FONT = \{([^}]*)\}/)[1]; for (const ch of letters) expect(new RegExp(`\\b${ch}: '[01]{15}'`).test(m), `lletra ${ch}`); expect(/'<': '[01]{15}'/.test(m) && /'>': '[01]{15}'/.test(m) && /'-': '[01]{15}'/.test(m), 'símbols');
-  expect(/sewerSign/.test(v) && /I\.xMin \+ 0\.056/.test(v), 'col·locat a la paret oest');
+  expect(/sewerSign/.test(v) && /sx0 \+ 0\.056/.test(v) && /sx0 = S\.cx \+ nr/.test(v), 'col·locat a la columna central (Fase W)');
 });
 test('H6 minimapa: les marques cauen en cel·les de camí; el dibuix s\'afegeix a la carta i es treu en tancar-la', () => {
   const m = sewerMapModel(); const ok = (p) => m.cells[p.j * m.w + p.i] === 1; expect(ok(m.marks.entry) && ok(m.marks.gate) && ok(m.marks.door) && m.marks.gears.every(ok), 'marques sobre camí');

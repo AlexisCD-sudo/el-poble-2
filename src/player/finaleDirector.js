@@ -14,7 +14,7 @@ import { FINALE, FINALE_TEXT, FINALE_AUDIO, WELL, SWING, inGarden } from '../wor
 export function ladderTarget(finale, getPose) {
   const sc = Math.cos((DOOR_INTERACTION.coneDeg / 2) * Math.PI / 180); const I = FINALE.interact;
   return {
-    id: 'FIN-LADDER', x: I.x, z: I.z, range: I.range, facing: 0.35, priority: 0.3, nearFree: 1.1,
+    id: 'FIN-LADDER', x: I.x, z: I.z, range: I.range, facing: 0.35, priority: 0.3, nearFree: 1.7,
     spatial: { maxDistance: I.range, coneCos: sc, level: -1, baseY: FINALE.floorY, maxDy: 0.6 },
     enabled: () => finale.ladderUsable, prompt: () => FINALE_TEXT.climb,
     use() { const p = getPose(); finale.startClimb(p.x, p.z, p.yaw, p.pitch); return { action: 'ladder' }; },
@@ -38,15 +38,15 @@ export function createFinaleDirector(deps) {
 
   function neutral() { setMask(0); setFlash(true); chain = []; }
   // Un so de la seqüència: el fitxer si ja és carregat; si no, la síntesi de reserva. Retorna la durada (s) per encadenar-ne un altre.
-  function cue(id) {
-    const vol = (A.vol && A.vol[id]) || 1; let dur = 0;
-    try { if (fsamples && fsamples.play(id, { vol })) return fsamples.duration(id) || A.chainFallbackSeconds; } catch (e) { /* cau a la síntesi */ }
-    play(A.fallback[id], vol); dur = A.chainFallbackSeconds; return dur;
+  function cue(id, o) {
+    const vol = ((A.vol && A.vol[id]) || 1) * ((o && o.vol) || 1); const dur = (o && o.dur) || 0;
+    try { if (fsamples && fsamples.play(id, { vol, dur })) return fsamples.duration(id) || A.chainFallbackSeconds; } catch (e) { /* cau a la síntesi */ }
+    if (A.fallback[id]) play(A.fallback[id], vol); return A.chainFallbackSeconds;
   }
   function cues(dt, out) {
     for (const ev of out.events) {
       if (ev.type === 'segment' && ev.name === 'walk') { chain = A.chain.slice(); chainWait = 0; }                    // les dues d'intriga SEGUIDES, des de l'inici de la cinemàtica
-      else if (ev.type === 'segment' && A.onBlackout.includes(ev.name)) cue(A.short);                                  // so curt a cada foscor
+      else if (ev.type === 'segment' && A.onBlackout.includes(ev.name)) cue(A.short, A.shortOpts);                                  // so curt a cada foscor
       else if (ev.type === 'segment' && ev.name === 'black3') cue(A.boom);                                              // el cop comença amb la darrera foscor; l'escala apareix boomLead s més tard
     }
     if (chain.length) { chainWait -= dt; if (chainWait <= 0) chainWait = cue(chain.shift()); }

@@ -11,6 +11,7 @@
 // Les animacions (galleda, porta) són transitòries: en carregar una partida el que ja era fet es veu fet. Bloquegen el desat mentre duren (`busy`).
 // =====================================================================
 import { DOOR_INTERACTION } from './interactions.js';
+import { createChamberPuzzle, validateChamberState } from './chamberPuzzle.js';   // Fase V: segon puzle (dins la cambra)
 import { CHAMBER, PUZZLE, PUZZLE_TEXT, WELL } from '../world/gardenData.js';
 
 export const BUCKET_STATES = ['ground', 'carried', 'tied'];
@@ -27,6 +28,7 @@ export function validateGardenState(g, finale) {
   if (g.fished && g.bucket !== 'tied') bad('galleda pescada però no lligada a la corda');
   if (g.key && !g.fished) bad('clau agafada sense haver pescat');
   if (g.door && !g.key) bad('porta del jardiner oberta sense la clau');
+  if (g.cham !== undefined) for (const m of validateChamberState(g.cham, g.door)) bad(m);   // Fase V: camp opcional de la cambra
   return errs;
 }
 
@@ -52,6 +54,7 @@ export function createGardenPuzzle({ sfx = null, sounds = null, colliders = [], 
     return low + (rest - low) * e(Math.min(1, (t - T.down - T.hold) / T.up));
   };
 
+  const cham = createChamberPuzzle({ say, snd, pick, access: () => st.door && !doorAnim, colliders, coneDeg });
   const targets = [];
   const add = (t) => targets.push({ priority: 0.25, ...t });
   // 1. paper de la caixa
@@ -77,18 +80,19 @@ export function createGardenPuzzle({ sfx = null, sounds = null, colliders = [], 
       st.door = true; doorAnim = true; doorT = 0; snd('stone', 1); say(PUZZLE_TEXT.open, 7); return { action: 'door' };
     } });
   // 5. diari de la cambra
-  add({ id: 'GAR-DIARY', x: CHAMBER.diary.x, z: CHAMBER.diary.z, range: 1.8, facing: 0.35, spatial: sp(1.8), enabled: () => st.door && !doorAnim, prompt: () => 'E - llegir el diari', use() { say(PUZZLE_TEXT.diary, 20); return null; } });
+  add({ id: 'GAR-DIARY', x: CHAMBER.diary.x, z: CHAMBER.diary.z, range: 1.8, facing: 0.35, spatial: sp(1.8), enabled: () => st.door && !doorAnim && cham.opened && !cham.uiOpen, prompt: () => 'E - llegir el diari', use() { say(PUZZLE_TEXT.diary, 20); return null; } });
+  targets.push(...cham.targets);
 
   const api = {
-    targets,
+    targets, cham,
     get state() { return { ...st }; },
-    get busy() { return !!well || doorAnim; },
+    get busy() { return !!well || doorAnim || cham.busy; },
     get message() { return msg.ttl > 0 ? msg.text : ''; },
-    get dirty() { return st.bucket !== 'ground' || st.fished || st.key || st.door; },
+    get dirty() { return st.bucket !== 'ground' || st.fished || st.key || st.door || cham.dirty; },
     // dades per dibuixar: la galleda a terra, la galleda penjant (alçada), la clau a dins, el tros de mur (0 = tancat … 1 = enfonsat)
-    view() { return { bucketOnGround: st.bucket === 'ground', bucketY: bucketY(), keyInBucket: st.fished && !st.key && st.bucket === 'tied' && !well, door: st.door ? (doorAnim ? Math.min(1, doorT / CHAMBER.door.openSeconds) : 1) : 0 }; },
+    view() { return { bucketOnGround: st.bucket === 'ground', bucketY: bucketY(), keyInBucket: st.fished && !st.key && st.bucket === 'tied' && !well, door: st.door ? (doorAnim ? Math.min(1, doorT / CHAMBER.door.openSeconds) : 1) : 0, cham: cham.view() }; },
     update(dt) {
-      if (!(dt > 0)) return; if (msg.ttl > 0) msg.ttl -= dt;
+      if (!(dt > 0)) return; if (msg.ttl > 0) msg.ttl -= dt; cham.update(dt);
       if (well) {
         well.t += dt;
         if (!well.rope2 && well.t >= T.down + T.hold) { well.rope2 = true; snd('rope', 1); }
@@ -97,10 +101,10 @@ export function createGardenPuzzle({ sfx = null, sounds = null, colliders = [], 
       }
       if (doorAnim) { doorT += dt; if (doorT >= CHAMBER.door.openSeconds) { doorAnim = false; doorT = CHAMBER.door.openSeconds; syncPlug(); } }
     },
-    snapshot: () => ({ ...st }),
+    snapshot: () => ({ ...st, ...(cham.dirty ? { cham: cham.snapshot() } : {}) }),
     // null = sense progrés. Després de carregar es veu tot fet (sense animacions).
     restore(g) {
-      st = g ? { bucket: g.bucket, fished: !!g.fished, key: !!g.key, door: !!g.door } : defaultState(); well = null; doorAnim = false; doorT = st.door ? CHAMBER.door.openSeconds : 0; msg.ttl = 0; syncPlug();
+      st = g ? { bucket: g.bucket, fished: !!g.fished, key: !!g.key, door: !!g.door } : defaultState(); well = null; doorAnim = false; doorT = st.door ? CHAMBER.door.openSeconds : 0; msg.ttl = 0; cham.restore(g && g.cham ? g.cham : null); syncPlug();
     },
     syncPlug,
     reset() { api.restore(null); },

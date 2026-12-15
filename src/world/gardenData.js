@@ -45,21 +45,100 @@ export const CHAMBER = {
   interior: { xMin: -20, xMax: -14.8, zMin: -16.6, zMax: -12.4 },
   outer: { xMin: -20.4, xMax: -14.4, zMin: -17, zMax: -12.4 },
   walls: [
-    { id: 'GAR-CH-W', xMin: -20.4, xMax: -20, zMin: -17, zMax: -12.4 }, { id: 'GAR-CH-E', xMin: -14.8, xMax: -14.4, zMin: -17, zMax: -12.4 },
-    { id: 'GAR-CH-N', xMin: -20.4, xMax: -14.4, zMin: -17, zMax: -16.6 },
+    { id: 'GAR-CH-W', xMin: -20.4, xMax: -20, zMin: -16.6, zMax: -12.4 }, { id: 'GAR-CH-E', xMin: -14.8, xMax: -14.4, zMin: -16.6, zMax: -12.4 },
+    { id: 'GAR-CH-N1', xMin: -20.4, xMax: -16.0, zMin: -17, zMax: -16.6 }, { id: 'GAR-CH-N2', xMin: -14.9, xMax: -14.4, zMin: -17, zMax: -16.6 },   // Fase V: el mur nord té el forat de la porta secreta (x −16,0…−14,9)
   ],
+  door2: { xMin: -16.0, xMax: -14.9, zMin: -17, zMax: -16.6, h: 2.3, sink: 2.5, openSeconds: 3.8 },   // 2a porta secreta: s'obre sola quan les dues peces són a la taula
   door: { xMin: -17.4, xMax: -16.2, zMin: -12.4, zMax: -12, h: 2.3, sink: 2.5, openSeconds: 4.4 },   // el tros de mur que baixa cap a terra (és al mur GAR-N)
-  table: { id: 'GAR-CH-TABLE', xMin: -19.1, xMax: -17.3, zMin: -16.4, zMax: -15.5, h: 0.85 },
+  table: { id: 'GAR-CH-TABLE', xMin: -18.05, xMax: -16.75, zMin: -14.95, zMax: -14.05, h: 0.85 },   // Fase V: la taula és al MIG de la cambra
   shelf: { id: 'GAR-CH-SHELF', xMin: -20, xMax: -19.65, zMin: -15.2, zMax: -13.2, h: 1.8 },
-  sacks: { id: 'GAR-CH-SACKS', x: -15.4, z: -15.9, r: 0.5 },
-  diary: { x: -18.2, z: -15.05 },       // punt d'interacció (al sud de la taula)
+  sacks: { id: 'GAR-CH-SACKS', x: -19.3, z: -16.0, r: 0.5 },
+  diary: { x: -17.4, z: -13.55 },       // punt d'interacció (al sud de la taula, entre la porta i la taula)
   lantern: { x: -16.9, y: 2.15, z: -14.6 },
 };
+
+// --- Fase V: segon puzle (a dins la cambra). Dos tauler de paret (un a cada paret) donen dues peces que van als dos forats de la taula.
+export const CHAM2 = {
+  slots: { a: { x: -17.6, z: -14.5, r: 0.13 }, b: { x: -17.2, z: -14.5, r: 0.13 } },     // a = pentàgon, b = rodó (al tauler de la taula)
+  table: { x: -17.4, z: -13.55, range: 1.9 },                                             // punt d'interacció de la taula
+  pent: { wall: 'E', x: -14.8, y: 1.4, z: -14.5, size: 0.9, point: { x: -14.85, z: -14.5 }, range: 2.2 },      // tauler dels carrils (paret est)
+  nums: { wall: 'N', x: -17.4, y: 1.55, z: -16.6, w: 1.7, h: 0.62, point: { x: -17.4, z: -16.55 }, range: 2.2 },   // tauler dels números (paret nord)
+  openSeconds: 2.6,
+  // Pentàgon lliscant (Fase V): 5 botons units per carrils; dues plaques de ferro en tanquen dos. Quatre discs numerats (1..4) ocupen quatre botons: se'n mou un cada vegada,
+  // cap al botó buit que té al costat per un carril obert. S'ha de deixar el disc 1, el 2 i el 3 on diu la inscripció (el 4 és lliure). `start`/`goal`: pos del disc 1..4 (nodes).
+  graph: { nodes: { 1: [0.78, 0.4], 2: [0.12, 0.4], 3: [0.62, 0.92], 4: [0.45, 0.06], 5: [0.45, 0.45], 6: [0.17, 0.92] },   // Fase W: el racó de baix a l'esquerra (6) és un botó de debò
+    edges: [[4, 2], [2, 6], [6, 3], [3, 1], [1, 4], [5, 4], [5, 1], [5, 2], [5, 3]], blocked: [[1, 4], [3, 5]], via: {},
+    start: [3, 4, 2, 5], goal: [1, 5, 4, 0],   // 0 = el disc 4 és lliure; solució mínima: 10 moviments (Fase W: amb el 6è botó)
+  },
+  inscr: { wall: 'E', x: -14.8, y: 1.4, z: -13.4, size: 0.5 },     // la inscripció (a la mateixa paret, al costat del tauler): mostra on van el 1, el 2 i el 3
+  niche: { a: { x: -14.8, y: 0.62, z: -14.5, w: 0.4, h: 0.26 }, b: { x: -17.4, y: 0.86, z: -16.6, w: 0.4, h: 0.26 } },   // nínxols (obertures a la paret) on surten les peces
+  // «Quin és el número que falta?» (referència): llegit del revés, 91 90 89 88 ?? 86 → 87.
+  numbers: { seq: ['16', '06', '68', '88', '??', '98'], answer: '87' },
+};
+export const CHAM2_TEXT = {
+  tableLook: 'A la taula hi ha dos forats ben tallats: un amb forma de pentàgon i un altre de rodó. Falten dues peces.',
+  tableNeed: 'Encara no tens cap peça per a la taula.',
+  placeA: 'La peça de bronze encaixa al forat del pentàgon.',
+  placeB: 'El disc de ferro encaixa al forat rodó.',
+  opened: 'Un clic dins la taula, i una tapa amagada s\'enlaira: hi havia un diari.',
+  door2: 'Darrere la paret alguna cosa pesada s\'enfonsa: una porta secreta s\'obre i deixa entrar l\'aire fred del bosc.',
+  hintFire: 'E - seure vora la foguera',
+  pentLook: 'Quatre discs de bronze amb un número gravat llisquen pels carrils del tauler. Dues plaques de ferro en tanquen dos. A la paret, una inscripció mostra on han d\'anar tres d\'ells.',
+  pentSolved: 'Els discs ja són al lloc. El tauler no es mou més.',
+  pentWin: 'Els números coincideixen amb la inscripció. Sota el tauler, una comporta de pedra s\'obre amb un clic.',
+  pentBad: 'Aquest disc no es pot moure cap allà.',
+  nicheA: 'Dins el nínxol hi ha una peça de bronze amb forma de pentàgon. L\'agafes.',
+  nicheB: 'Dins el nínxol hi ha un disc de ferro, fred i pesat. L\'agafes.',
+  hintNiche: 'E - agafar la peça del nínxol',
+  numsLook: 'Xifres rascades a la pedra. Una de sola és tapada per una taca de rovell. A sota hi ha gravat: «Qui es posa cap per avall, ho veu tot clar.»',
+  numsSolved: 'Les xifres ja no et diuen res més.',
+  numsWin: 'La pedra cedeix, i sota el tauler s\'obre una comporta de pedra amb un clic.',
+  numsBad: 'No. La pedra no es mou.',
+  hintPent: 'E - examinar el tauler del pentàgon', hintNums: 'E - examinar les xifres de la paret',
+  hintTable: 'E - examinar la taula', hintPlace: 'E - posar les peces a la taula',
+};
+
+// --- Fase V: el CAMÍ DEL BOSC darrere la porta secreta, amb la foguera on s'acaba (de moment) el joc ---
+export const FOREST_PATH = {
+  line: [[-15.45, -17.3], [-15.3, -22], [-16.6, -27], [-19.2, -31.5], [-20, -36.5], [-18.8, -41], [-18.3, -44.5]],   // eix del camí, de la porta a la clariana
+  halfW: 2.0, wallOff: 3.2, poleR: 0.55, spacing: 1.6,        // meitat d'ample del camí, separació dels troncs de cada banda, radi i separació
+  clearing: { x: -18.3, z: -49.5, r: 6.5 }, fire: { x: -18.3, z: -50.2 }, entranceDeg: 26,     // clariana circular; la foguera és una mica més al fons
+  trigger: 3.2, lightRange: 15,
+};
+export const END_TEXT = {
+  lines: ['El foc cruix a la nit i et deixa escalfar les mans.', 'Darrere teu el poble s\'esvaeix a la boira, i amb ell la cadira, el monjo i la porta de les rodes. Algú va deixar aquest foc encès perquè arribessis.'],
+  title: 'Fi de la primera part', sub: 'Continuarà...', close: 'E - tornar a la clariana',
+};
+// distància d'un punt a l'eix del camí (m) i a la clariana: per retirar-hi els avets del bosc i per les proves
+export function distToPath(x, z) {
+  const L = FOREST_PATH.line; let best = Infinity;
+  for (let i = 0; i < L.length - 1; i++) { const [ax, az] = L[i]; const [bx, bz] = L[i + 1]; const dx = bx - ax; const dz = bz - az; const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz))); best = Math.min(best, Math.hypot(x - (ax + t * dx), z - (az + t * dz))); }
+  return best;
+}
+// punts de l'eix cada `step` m (per als troncs, els arbres i la sendera)
+export function pathSamples(step) {
+  const L = FOREST_PATH.line; const out = [];
+  for (let i = 0; i < L.length - 1; i++) { const [ax, az] = L[i]; const [bx, bz] = L[i + 1]; const len = Math.hypot(bx - ax, bz - az); const nx = -(bz - az) / len; const nz = (bx - ax) / len; const n = Math.max(1, Math.round(len / step)); for (let k = (i ? 0 : 1); k < n; k++) { const t = k / n; out.push({ x: ax + (bx - ax) * t, z: az + (bz - az) * t, nx, nz }); } }
+  return out;
+}
+// Fase W: torxes de fusta al costat del camí (una cada ~6,5 m, alternant costats): il·luminació falsa (taca additiva a terra) per no afegir llums dinàmiques
+export function pathTorches() {
+  const F = FOREST_PATH; const out = []; const S = pathSamples(1.3);
+  for (let i = 4, k = 0; i < S.length; i += 5, k++) { const q = S[i]; const sd = k % 2 ? 1 : -1; out.push({ x: q.x + q.nx * sd * (F.halfW + 0.45), z: q.z + q.nz * sd * (F.halfW + 0.45) }); }
+  return out;
+}
+export function pathPoles() {
+  const F = FOREST_PATH; const poles = []; const C = F.clearing;
+  for (const p of pathSamples(F.spacing)) for (const sd of [-1, 1]) poles.push([p.x + p.nx * sd * F.wallOff, p.z + p.nz * sd * F.wallOff]);
+  const last = F.line[F.line.length - 1]; const entr = Math.atan2(last[1] - C.z, last[0] - C.x); const gap = (F.entranceDeg * Math.PI) / 180; const R = C.r + 0.3; const n = Math.round((2 * Math.PI * R) / F.spacing);
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; let d = Math.abs(a - entr) % (Math.PI * 2); d = Math.min(d, Math.PI * 2 - d); if (d < gap) continue; poles.push([C.x + Math.cos(a) * R, C.z + Math.sin(a) * R]); }
+  return poles;
+}
 
 export const PUZZLE = {
   note: { x: -24.9, z: -10.5 },         // paper a la caixa podrida (GARDEN_CRATE)
   bucket: { x: WELL.x + 1.95, z: WELL.z - 0.8 },   // galleda a terra
-  stone: { x: -15.9, z: -11.7 },        // pedra solta del mur nord (davant, a la banda del jardí); el rasclet és just al costat
+  stone: { x: -15.75, z: -11.7 },        // pedra solta del mur nord (davant, a la banda del jardí); el rasclet és just al costat
   bucketRestY: 0.83, bucketLowY: -3.9, ropeTopY: 1.95, ropeCutY: 1.0,
   timing: { down: 2.4, hold: 1.0, up: 2.6 },
 };
@@ -105,6 +184,7 @@ export function gardenColliders(make) {
   for (const w of GARDEN.walls) add(w.id, { type: 'rect', xMin: w.xMin, xMax: w.xMax, zMin: w.zMin, zMax: w.zMax });
   add(GARDEN_CRATE.id, { type: 'rect', xMin: GARDEN_CRATE.xMin, xMax: GARDEN_CRATE.xMax, zMin: GARDEN_CRATE.zMin, zMax: GARDEN_CRATE.zMax });
   add(WELL.id, { type: 'circle', cx: WELL.x, cz: WELL.z, radius: WELL.rOuter });
+  for (const [i, t] of pathTorches().entries()) add(`GAR-TORCH-${i}`, { type: 'circle', cx: t.x, cz: t.z, radius: 0.2 });   // Fase W: torxes del camí
   for (const t of GARDEN_TREES) add(t.id, { type: 'circle', cx: t.visual.center.x, cz: t.visual.center.z, radius: t.visual.trunkRadius + 0.14 });
   const C = CHAMBER;
   for (const w of C.walls) add(w.id, { type: 'rect', xMin: w.xMin, xMax: w.xMax, zMin: w.zMin, zMax: w.zMax });
@@ -112,6 +192,9 @@ export function gardenColliders(make) {
   add(C.table.id, { type: 'rect', xMin: C.table.xMin, xMax: C.table.xMax, zMin: C.table.zMin, zMax: C.table.zMax });
   add(C.shelf.id, { type: 'rect', xMin: C.shelf.xMin, xMax: C.shelf.xMax, zMin: C.shelf.zMin, zMax: C.shelf.zMax });
   add(C.sacks.id, { type: 'circle', cx: C.sacks.x, cz: C.sacks.z, radius: C.sacks.r });
+  add('GAR-DOOR2', { type: 'rect', xMin: C.door2.xMin, xMax: C.door2.xMax, zMin: C.door2.zMin, zMax: C.door2.zMax });   // Fase V: la 2a porta secreta (s'apaga quan ha baixat)
+  pathPoles().forEach(([x, z], i) => add(`GAR-PATH-${i}`, { type: 'circle', cx: x, cz: z, radius: FOREST_PATH.poleR }));   // troncs a banda i banda del camí i al voltant de la clariana
+  add('GAR-FIRE', { type: 'circle', cx: FOREST_PATH.fire.x, cz: FOREST_PATH.fire.z, radius: 0.75 });
   const S = SWING;
   [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz], i) => add(`${S.id}-L${i}`, { type: 'circle', cx: S.x + sx * (S.halfW + 0.1), cz: S.z + sz * 0.6, radius: 0.16 }));
   add(`${S.id}-SEAT`, { type: 'rect', xMin: S.x - 0.32, xMax: S.x + 0.32, zMin: S.z - 0.3, zMax: S.z + 0.3 });
@@ -134,7 +217,7 @@ export const FINALE = {
   ladder: { x: -56.9, z: -18, halfW: 0.27, bottomY: -5, topY: -2.05, rung: 0.3 },
   hole: { xMin: -57, xMax: -56.0, zMin: -18.6, zMax: -17.4 },
   climbStart: { x: -56.3, z: -18, yaw: Math.PI / 2 },   // el jugador, davant l'escala, mirant-la (oest)
-  interact: { x: -55.4, z: -18, range: 1.6 },
+  interact: { x: -56.8, z: -18, range: 2.4 },   // Fase V: el punt és a l'escala mateixa (abans 0,9 m davant): enganxat a l'escala el punt quedava a l'esquena i no deixava pujar
 };
 
 // Cronologia de la seqüència (segons de joc; en pausa no avança). Tot determinista: no depèn de res que faci el jugador.
@@ -158,18 +241,21 @@ export const FINALE_TIMING = {
 };
 
 // Llum d'ambient EXTRA només durant la cadira i el monjo (una sola PointLight de la sala, apagada la resta del temps): perquè es vegin les siluetes.
-export const FINALE_LIGHT = { color: 0x9aa4b8, intensity: 4.2, distance: 10, decay: 1.5, x: -51.9, y: -3.1, z: -18 };
+export const FINALE_LIGHT = { color: 0x9aa4b8, intensity: 3.4, distance: 10, decay: 1.5, x: -52.7, y: -3.75, z: -18 };   // Fase W: més avall i més a prop, enfocant la cadira i el monjo
 
 // Fitxers de so de la seqüència (public/audio/). Si falten o encara no han carregat, sona una síntesi de reserva (cryptSounds) i el joc funciona igual.
 //   intriga 1 i 2: sonen SEGUITS (la 2 comença quan acaba la 1) des que s'inicia la cinemàtica; curt: al començament de cada foscor;
 //   cop: el «cinematic boom» comença amb la foscor final i l'escala apareix FINALE_TIMING.boomLead segons més tard: posa-hi els segons que passen des de l'inici del fitxer fins al cop (0,12 = sona de seguida).
-export const FINALE_FILES = { finaleIntriga1: 'finale-intriga-1.mp3', finaleCurt: 'finale-curt.mp3', finaleCop: 'finale-cop.mp3' };
+export const FINALE_FILES = { finaleIntriga1: 'finale-intriga-1.mp3', finaleCop: 'finale-cop.mp3', whispers: 'whispers-loop.mp3' };
 export const FINALE_AUDIO = {
   chain: ['finaleIntriga1'], chainFallbackSeconds: 3.2,
-  onBlackout: ['black1', 'black2'], short: 'finaleCurt', boom: 'finaleCop',
-  vol: { finaleIntriga1: 1, finaleIntriga2: 1, finaleCurt: 1, finaleCop: 1 },
-  fallback: { finaleIntriga1: 'intrigue', finaleIntriga2: 'intrigue2', finaleCurt: 'sting', finaleCop: 'boom' },
+  onBlackout: ['black1', 'black2'], short: 'finaleCop', boom: 'finaleCop',      // Fase V: sense fitxer «curt» propi, a cada foscor sona un cop del cinematic boom, més fluix i tallat
+  shortOpts: { vol: 0.45, dur: 1.6 },
+  vol: { finaleIntriga1: 1, finaleIntriga2: 1, finaleCop: 1 },
+  fallback: { finaleIntriga1: 'intrigue', finaleIntriga2: 'intrigue2', finaleCop: 'boom' },   // (el vell 'sting' sintètic ja no s'usa enlloc)
 };
+// Fase V: ensurts de les clavegueres (l'ombra que creua, les punxes amb l'esquelet): ja no sona el 'sting' sintètic sinó el cinematic boom en fitxer.
+export const SCARE_AUDIO = { sting: { id: 'finaleCop', vol: 0.7, dur: 2.4 } };
 
 export const FINALE_TEXT = {
   climb: 'E - pujar per l\'escala',
@@ -183,6 +269,7 @@ export const GARDEN_ZONE = { xMin: GARDEN.clos.xMin, xMax: GARDEN.clos.xMax, zMi
 const ZONES = [GARDEN.clos, CHAMBER.outer];
 export function gardenClearsTree(x, z, kind, v) {
   const r = treeParams(kind, v).crownR + 0.3;
+  const C = FOREST_PATH.clearing; if (distToPath(x, z) < Math.max(r + FOREST_PATH.halfW + 0.3, FOREST_PATH.wallOff + 0.8) || Math.hypot(x - C.x, z - C.z) < C.r + r + 1.2) return true;   // Fase V: el camí del bosc i la clariana (hi van els seus propis arbres)
   return ZONES.some((a) => x > a.xMin - r && x < a.xMax + r && z > a.zMin - r && z < a.zMax + r
     && Math.hypot(Math.max(a.xMin - x, 0, x - a.xMax), Math.max(a.zMin - z, 0, z - a.zMax)) < r);
 }

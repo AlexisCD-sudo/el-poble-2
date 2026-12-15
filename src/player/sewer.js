@@ -229,7 +229,7 @@ export function createSewer(colliders, { B = BELFRY, S = SEWER, docs = SEWER_DOC
         restore: (st) => { gameplay.restore(st); api.restore(st.sewer || null); },
       };
     },
-    saveDefs: { validate: validateSewerState, zone: inSewerZone, vault: SEWER_AREAS.find((a) => a.id === 'S-BUIDA'), doorX: BIG_DOOR.x, garden: GARDEN_ZONE, chamber: CHAMBER.interior },
+    saveDefs: { validate: validateSewerState, zone: inSewerZone, vault: SEWER_AREAS.find((a) => a.id === 'S-BUIDA'), doorX: BIG_DOOR.x, garden: GARDEN_ZONE, chamber: CHAMBER.interior, path: { xMin: -26, xMax: -10, zMin: -80, zMax: -17.3 } },
   };
   syncDoor(); syncGate();
   return api;

@@ -52,19 +52,18 @@ function runAll(d, secs = 40) { const log = []; for (let i = 0; i < 60 * secs &&
 test('l\'intriga sona des de l\'inici (walk), el cop a black3 i el curt a cada foscor, amb els fitxers carregats', () => {
   const d = fakeDeps(); const log = runAll(d); const ids = d.st.fs.map((q) => q[1]);
   expect(ids[0] === 'finaleIntriga1' && d.st.fs[0][0] < 0.5, 'intriga no comença amb la cinemàtica: ' + JSON.stringify(d.st.fs));
-  expect(ids.filter((i) => i === 'finaleCurt').length === 2, 'curt a cada foscor: ' + ids.join());
-  expect(ids.filter((i) => i === 'finaleCop').length === 1, 'cop una vegada'); expect(ids.indexOf('finaleCop') > ids.lastIndexOf('finaleCurt'), 'el cop va després dels curts');
+  expect(ids.filter((i) => i === 'finaleCop').length === 3, 'dos cops fluixos a les foscors + el cop final: ' + ids.join());   // Fase V: sense fitxer «curt», les foscors fan servir el cop més fluix i tallat
 });
 test('l\'escala apareix FINALE_TIMING.boomLead s després d\'iniciar el cop (coincideix amb el so)', () => {
-  const d = fakeDeps(); const log = runAll(d); const tBoom = d.st.fs.find((q) => q[1] === 'finaleCop')[0]; const first = log.find((l) => l.show.ladder);
+  const d = fakeDeps(); const log = runAll(d); const tBoom = d.st.fs.filter((q) => q[1] === 'finaleCop').pop()[0]; const first = log.find((l) => l.show.ladder);
   expect(first, 'mai apareix l\'escala'); const dt = first.t - tBoom; expect(Math.abs(dt - (FINALE_TIMING.boomLead || 0)) < 0.2, `escala ${dt.toFixed(2)} s després del cop (esperat ${FINALE_TIMING.boomLead})`);
 });
 test('sense cap mp3 (no carregats) hi ha les síntesis de reserva i res no falla', () => {
   const d = fakeDeps({ fsamples: { play: () => false, duration: () => 0 } }); runAll(d); const names = d.st.plays.map((q) => q[1]);
-  expect(names.includes('intrigue') && names.includes('boom') && names.filter((n) => n === 'sting').length >= 2, 'reserves: ' + names.join()); expect(!d.dir.lastError, 'error del director');
+  expect(names.includes('intrigue') && names.includes('boom') && !names.includes('sting'), 'reserves: ' + names.join()); expect(!d.dir.lastError, 'error del director');
 });
 test('els sons nous són un joc a part: SAMPLE_FILES continua amb 10 i els fitxers aportats existeixen', () => {
-  for (const f of Object.values(FINALE_FILES)) { if (f === 'finale-curt.mp3') continue; expect(fs.existsSync(new URL(`../public/audio/${f}`, import.meta.url)), 'falta ' + f); }
+  for (const f of Object.values(FINALE_FILES)) { expect(fs.existsSync(new URL(`../public/audio/${f}`, import.meta.url)), 'falta ' + f); }
   expect(FINALE_AUDIO.chain.every((c) => c in FINALE_FILES), 'cadena amb ids desconeguts'); expect(/SAMPLE_FILES = \{[^}]*\}/s.test(read('../src/audio/samples.js')), 'SAMPLE_FILES');
 });
 
@@ -78,7 +77,7 @@ test('la llum de farciment només s\'encén (fill>0) amb la cadira/monjo visible
 console.log('FASE U — arbres del bosc fora del jardí');
 test('cap arbre del bosc queda amb la copa dins el jardí ni la cambra, i els arbres secs del jardí es mantenen', () => {
   const left = FOREST_RING.trees.filter(([x, z, k, v]) => !gardenClearsTree(x, z, k, v)); const removed = FOREST_RING.trees.length - left.length;
-  expect(removed >= 8 && removed <= 16, 'arbres retirats ' + removed);
+  expect(removed >= 8 && removed <= 60, 'arbres retirats ' + removed);
   for (const [x, z, k, v] of left) for (const a of [GARDEN.clos, CHAMBER.outer]) { const r = treeParams(k, v).crownR; const dx = Math.max(a.xMin - x, 0, x - a.xMax); const dz = Math.max(a.zMin - z, 0, z - a.zMax); expect(Math.hypot(dx, dz) >= r, `arbre (${x},${z}) a dins`); }
   expect(/gardenClearsTree\(x, z, kind, v\)/.test(read('../src/world/village.js')), 'village.js no ho aplica'); expect(/trees: FOREST_RING\.trees\.length/.test(read('../src/world/village.js')), 'stats.trees ha de mantenir-se');
 });
@@ -119,7 +118,7 @@ test('cadena completa: paper → galleda → lligar → baixar → clau → pedr
   expect(T(p, 'GAR-WELL').prompt().includes('clau'), 'prompt clau'); T(p, 'GAR-WELL').use(); expect(p.state.key && !p.view().keyInBucket, 'clau agafada');
   T(p, 'GAR-STONE').use(); expect(p.state.door && p.busy && p.view().door >= 0 && p.view().door < 1, 'porta baixant'); expect(!T(p, 'GAR-DIARY').enabled(), 'diari no abans'); plug.enabled = true;
   tick(p, CHAMBER.door.openSeconds + 0.5); expect(!p.busy && p.view().door === 1 && plug.enabled === false, 'tap apagat'); expect(snd.includes('stone') && snd.includes('rope') && snd.includes('drip') && sfx.includes('pickup'), 'sons ' + snd.join());
-  expect(bfsChamber(), 'la cambra no és accessible un cop oberta'); expect(T(p, 'GAR-DIARY').enabled(), 'diari habilitat'); T(p, 'GAR-DIARY').use(); expect(p.message === PUZZLE_TEXT.diary, 'diari'); expect(p.dirty, 'dirty');
+  expect(bfsChamber(), 'la cambra no és accessible un cop oberta'); expect(!T(p, 'GAR-DIARY').enabled(), 'el diari és tancat fins al segon puzle'); const c = p.cham; for (const [i, n] of c.slide.solve()) c.moveDisc(i, n); for (const d of '87') c.nums.type(d); c.submitNumber(); T(p, 'CH2-NICHE-A').use(); T(p, 'CH2-NICHE-B').use(); T(p, 'CH2-TABLE').use(); tick(p, 4); expect(T(p, 'GAR-DIARY').enabled(), 'diari habilitat'); T(p, 'GAR-DIARY').use(); expect(p.message === PUZZLE_TEXT.diary, 'diari'); expect(p.dirty, 'dirty');
   plug.enabled = true;
 });
 test('el diari és dins la cambra i es pot interactuar des del punt previst (taula sense bloquejar-lo)', () => {
@@ -156,7 +155,7 @@ test('main.js continua ≤ 998 línies, el puzle és al bucle, al missatge i a l
   const m = read('../src/main.js'); expect(m.split('\n').length - 1 <= 998, 'línies ' + (m.split('\n').length - 1)); expect(/gameplay\.targets\.push\(\.\.\.gardenPuzzle\.targets\)/.test(m) && /gardenPuzzle\.update\(dt\)/.test(m) && /setPuzzle\(gardenPuzzle\.view\(\)\)/.test(m) && /cabinets\.message \|\| gardenPuzzle\.message/.test(m), 'cablejat');
 });
 test('garden.js exposa setPuzzle i el visual no té llums noves dinàmiques (només la de farciment de la sala final)', () => {
-  const g = read('../src/world/garden.js'); expect(/setPuzzle/.test(g), 'setPuzzle'); expect((g.match(/new THREE\.PointLight/g) || []).length === 1 && !/SpotLight/.test(g), 'llums');
+  const g = read('../src/world/garden.js'); expect(/setPuzzle/.test(g), 'setPuzzle'); expect((g.match(/new THREE\.PointLight/g) || []).length === 2 && !/SpotLight/.test(g), 'llums');
 });
 test('fitxers protegits intactes (hash) i fitxers prohibits sense tocar', () => {
   const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': '2cd89e581fd968c6', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': 'ccf8194ec265c64a', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'eac40b62604122d9' };

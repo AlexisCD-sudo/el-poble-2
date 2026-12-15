@@ -52,11 +52,13 @@ export function createSamples(engine, { baseUrl = null, fetchFn = null, files = 
     ids: Object.keys(files), has: (id) => buffers.has(id), duration: (id) => (buffers.has(id) ? buffers.get(id).duration || 0 : 0),   get loaded() { return loaded; }, get failed() { return failed; },
     load,
     // Efecte d'un sol cop. false = encara no carregat (el director fa servir el so sintetitzat).
-    play(id, { vol = 1, bus = 'sfx' } = {}) {
+    play(id, { vol = 1, bus = 'sfx', dur = 0 } = {}) {   // dur > 0 (Fase V): talla el so amb un fade-out de 0,4 s als `dur` segons
       const ctx = engine.ctx; const buf = buffers.get(id); const dest = engine.buses[SAMPLE_BUS[id] || bus]; if (!ctx || !buf || !dest) return false;
       try {
         const src = ctx.createBufferSource(); src.buffer = buf; const g = ctx.createGain(); g.gain.value = vol * gainOf(id);
-        src.connect(g); g.connect(dest); src.start(ctx.currentTime + 0.005); return true;
+        src.connect(g); g.connect(dest); const t0 = ctx.currentTime + 0.005; src.start(t0);
+        if (dur > 0 && dur < buf.duration) { const f = Math.min(0.4, dur / 2); g.gain.setValueAtTime(vol * gainOf(id), t0 + dur - f); g.gain.linearRampToValueAtTime(0.0001, t0 + dur); src.stop(t0 + dur + 0.02); }
+        return true;
       } catch (e) { return false; }
     },
     loop(id, { fade = 2 } = {}) { if (!(id in files)) return false; wanted.set(id, fade); startWanted(id); return true; },

@@ -755,7 +755,7 @@ function createTextures(enabled) {
 // cada peça (variació de to) viatja als vèrtexs i es multiplica per la textura.
 function createMaterials(tex) {
   const lam = (extra) => new THREE.MeshLambertMaterial({ flatShading: true, vertexColors: true, ...extra });
-  const alpha = (map) => lam({ map, alphaTest: 0.5, side: THREE.DoubleSide, flatShading: false });
+  const alpha = (map, off = 0) => lam({ map, alphaTest: 0.5, side: THREE.DoubleSide, flatShading: false, ...(off ? { polygonOffset: true, polygonOffsetFactor: -off, polygonOffsetUnits: -off } : {}) });   // Fase V: `off` = capa de calcomania (més gran = més amunt) → ja no parpellegen amb la paret/terra a distància
   return {
     stone: lam({ map: tex.stone }),
     stoneWorn: lam({ map: tex.stoneWorn }),   // Fase J: escala del campanar
@@ -796,10 +796,10 @@ function createMaterials(tex) {
     pine: lam({ map: tex.pine }),                  // capçades dels pins del bosc (agulles pixel-art fosques)
     bark: lam({ map: tex.bark }),                  // escorça de l'arbre
     leaves: alpha(tex.leaf),                       // cartes de fulles (alpha-test)
-    ivy: alpha(tex.ivy),
-    moss: alpha(tex.moss),
+    ivy: alpha(tex.ivy, 4),       // Fase V: capes de calcomania (heura sobre molsa sobre paret)
+    moss: alpha(tex.moss, 2),
     grass: alpha(tex.grass),
-    patch: alpha(tex.patch),
+    patch: alpha(tex.patch, 3),   // Fase V: taques de terra humida del jardí/camins: per damunt del terra del clos (-1) i la terra (-2)
     // Vidre del fanal: emissiu (no depèn de la llum) i sense boira (es veu de lluny).
     lanternGlass: new THREE.MeshBasicMaterial({ color: 0xe8c98a, fog: false }),
     // Terra empedrat: calcomania sota els peus (sense vertexColors).
@@ -2054,9 +2054,10 @@ function buildBelfryInterior(mats, parent) {
     const a = deg(best.th); const g = new THREE.PlaneGeometry(0.5, 0.8).rotateX(-Math.PI / 2);
     b.add('moonPatch', g, S.cx + midR * Math.cos(a), best.h + 0.0, S.cz + midR * Math.sin(a), { rotY: -a });
   }
-  // R2: cartell de dues línies a la paret oest de la planta baixa (es veu en entrar per la porta): «<-- campanes» a dalt, «--> clavegueres» a baix
-  b.box('wood', { xMin: I.xMin, xMax: I.xMin + 0.05, yMin: 2.6, yMax: 3.15, zMin: -11.4, zMax: -10.2 }, 0x3a2e20);
-  b.add('sewerSign', new THREE.PlaneGeometry(1.12, 0.35), I.xMin + 0.056, 2.875, -10.8, { tint: 0xffffff, rotY: Math.PI / 2 });
+  // R2 / Fase W: cartell de dues línies a la COLUMNA CENTRAL de l'escala, de cara a la porta (es veu just en obrir-la; des de l'escala només se'n veu el darrere): «<-- campanes» a dalt, «--> clavegueres» a baix
+  { const nr = S.newel.radius; const sx0 = S.cx + nr;
+    b.box('wood', { xMin: sx0 - 0.02, xMax: sx0 + 0.05, yMin: 1.86, yMax: 2.14, zMin: S.cz - 0.34, zMax: S.cz + 0.34 }, 0x3a2e20);
+    b.add('sewerSign', new THREE.PlaneGeometry(0.64, 0.2), sx0 + 0.056, 2.0, S.cz, { tint: 0xffffff, rotY: Math.PI / 2 }); }
   b.finish();
 
   // ---- campanes (grups dinàmics que giren al voltant de la biga, eix Z) ----
