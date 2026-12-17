@@ -478,7 +478,7 @@ test('dispose(): allibera geometries, materials i textures de tot (inclosos inte
 console.log('\n6. main.js: pointer lock, tecla E i HUD (comprovació estàtica)');
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 test('E només actua amb el ratolí capturat i sense repetició; una sola crida a pressE; HUD sense pointer-events', () => {
-  expect(/e\.code === 'KeyE' && !e\.repeat && document\.pointerLockElement === renderer\.domElement/.test(main), 'condició d\'E');
+  expect(/e\.code === 'KeyE' && !e\.repeat && \(document\.pointerLockElement === renderer\.domElement \|\| \(touchMode && pause\.locked\)\)/.test(main), 'condició d\'E');
   expect((main.match(/gameplay\.pressE\(/g) || []).length === 1, 'una sola crida a pressE');
   expect((main.match(/pointer-events: none/g) || []).length >= 3, 'doorHint, messageBox i inventoryBox amb pointer-events: none');
   const iDoor = main.indexOf('churchDoor.update('); const iMove = main.indexOf('  movePlayer(\n'); const iPuz = main.indexOf('gameplay.update(');

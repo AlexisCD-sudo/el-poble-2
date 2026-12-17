@@ -407,7 +407,7 @@ test('27. doors.js és matemàtiques pures: no importa Three.js i no toca el DOM
 });
 test('28. main.js: la tecla E només actua amb el ratolí capturat, sense repetició, i l\'indicador no intercepta clics', () => {
   const src = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  expect(/e\.code === 'KeyE' && !e\.repeat && document\.pointerLockElement === renderer\.domElement/.test(src), 'condició de la tecla E');
+  expect(/e\.code === 'KeyE' && !e\.repeat && \(document\.pointerLockElement === renderer\.domElement \|\| \(touchMode && pause\.locked\)\)/.test(src), 'condició de la tecla E');
   expect(/pointer-events: none/.test(src), 'l\'indicador ha de tenir pointer-events: none');
   expect(src.indexOf('churchDoor.update(') < src.indexOf('movePlayer(\n'), 'la porta s\'ha d\'actualitzar ABANS de movePlayer');
 });

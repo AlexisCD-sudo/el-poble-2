@@ -354,7 +354,29 @@ export function buildGarden({ mats, parent, H }) {
   }
   const flameMats = [new THREE.MeshBasicMaterial({ color: 0xff7a1c, fog: false }), new THREE.MeshBasicMaterial({ color: 0xffd060, fog: false })]; disposables.push(...flameMats);
   const flameG = makeGroup('CampfireFlames'); flameG.userData.dynamic = true; flameG.visible = false; flameG.position.set(FF.x, 0.18, FF.z);
-  for (const [m, rr, hh, ox, oz] of [[0, 0.3, 0.95, 0, 0], [0, 0.2, 0.7, 0.2, 0.1], [0, 0.18, 0.62, -0.18, -0.12], [1, 0.16, 0.55, 0, 0.02]]) { const fm = new THREE.Mesh(new THREE.ConeGeometry(rr, hh, 6), flameMats[m]); fm.position.set(ox, hh / 2, oz); fm.userData.dynamic = true; fm.name = 'Campfire-flame'; flameG.add(fm); }
+  // Fase X: foc més real. Llengües de flama = plànols creuats amb una textura de flama (degradat blanc-groc → taronja → vermell transparent) i
+  // barreja additiva; cada llengua té el seu ritme i es balanceja. A sobre, guspires que pugen i s'apaguen, i una brasa que il·lumina el terra.
+  // Cap llum nova: tot són malles (la PointLight de la foguera és la mateixa de sempre). Sense textura (proves a Node) es manté el con de sempre.
+  const flameTex = mkTex(64, 128, (c) => {
+    const g = c.createLinearGradient(0, 128, 0, 0); g.addColorStop(0, 'rgba(255,236,160,1)'); g.addColorStop(0.3, 'rgba(255,150,40,0.95)'); g.addColorStop(0.7, 'rgba(220,70,15,0.6)'); g.addColorStop(1, 'rgba(150,30,10,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(32, 0); c.bezierCurveTo(44, 40, 62, 70, 50, 105); c.quadraticCurveTo(32, 132, 14, 105); c.bezierCurveTo(2, 70, 20, 40, 32, 0); c.fill();
+    const r = c.createRadialGradient(32, 100, 2, 32, 100, 28); r.addColorStop(0, 'rgba(255,250,210,0.9)'); r.addColorStop(1, 'rgba(255,200,90,0)'); c.fillStyle = r; c.fillRect(0, 40, 64, 88);
+  });
+  const tongues = []; const embers = [];
+  if (flameTex) {
+    const tm = new THREE.MeshBasicMaterial({ map: flameTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }); disposables.push(tm);
+    for (let k = 0; k < 7; k++) {
+      const a = (k / 7) * Math.PI * 2 + 0.3; const rr = k === 0 ? 0 : 0.16 + (k % 2) * 0.06; const h = k === 0 ? 1.15 : 0.6 + ((k * 37) % 5) * 0.09; const w = k === 0 ? 0.6 : 0.36 + ((k * 13) % 4) * 0.04;
+      const tg = makeGroup('Campfire-tongue'); tg.userData.dynamic = true; tg.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr); tg.rotation.y = a;
+      for (let q = 0; q < 2; q++) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), tm); pl.rotation.y = q * Math.PI / 2; pl.userData.dynamic = true; pl.name = 'Campfire-flame'; tg.add(pl); }
+      flameG.add(tg); tongues.push({ g: tg, ph: k * 1.7, f1: 7 + k * 1.3, f2: 4.1 + k * 0.9, base: 1, a });
+    }
+    const em = new THREE.MeshBasicMaterial({ color: 0xffb050, fog: false }); disposables.push(em);
+    for (let k = 0; k < 16; k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.028, 0.028), em); m.userData.dynamic = true; m.name = 'Campfire-ember'; flameG.add(m); embers.push({ m, ph: (k * 0.6180339) % 1, sp: 0.22 + ((k * 7) % 5) * 0.05, ox: Math.cos(k * 2.4) * 0.2, oz: Math.sin(k * 2.4) * 0.2, dr: 0.25 + (k % 3) * 0.12 }); }
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2), glowMat); bed.position.y = -0.06; bed.name = 'Campfire-glow'; bed.renderOrder = 2; flameG.add(bed);
+  } else {
+    for (const [m, rr, hh, ox, oz] of [[0, 0.3, 0.95, 0, 0], [0, 0.2, 0.7, 0.2, 0.1], [0, 0.18, 0.62, -0.18, -0.12], [1, 0.16, 0.55, 0, 0.02]]) { const fm = new THREE.Mesh(new THREE.ConeGeometry(rr, hh, 6), flameMats[m]); fm.position.set(ox, hh / 2, oz); fm.userData.dynamic = true; fm.name = 'Campfire-flame'; flameG.add(fm); }
+  }
   root.add(flameG);
   const fireLight = new THREE.PointLight(0xff8a3c, 0, FP.lightRange, 1.6); fireLight.position.set(FF.x, 1.0, FF.z); fireLight.name = 'Campfire-light'; root.add(fireLight);   // sempre present (intensitat 0 fins que s'obre la porta): així el shader no es recompila
   const candleMat = new THREE.MeshBasicMaterial({ color: 0xffc070 }); disposables.push(candleMat);
@@ -432,7 +454,11 @@ export function buildGarden({ mats, parent, H }) {
     for (const n of Object.keys(G2.nodes).map(Number)) { const on = (c.legal || []).includes(n) || c.hover === n; rings[n].visible = on; rings[n].scale.setScalar(c.hover === n ? 1.18 : 1); }
     const d2 = c.door2 || 0; if (puzzleView.door2 !== d2) { door2Group.position.y = -CH.door2.sink * d2; puzzleView.door2 = d2; }
     const on = d2 >= 1; flameG.visible = on; const tt = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000; const fk = 0.85 + 0.15 * Math.sin(tt * 11) * Math.sin(tt * 7.3 + 1);
-    flameG.scale.set(1, fk, 1); torchFlames.forEach((g, i) => { g.scale.set(1, 0.85 + 0.25 * Math.sin(tt * 9 + i * 2.3) * Math.sin(tt * 5.7 + i), 1); }); glowMat.opacity = glowTex ? 0.8 + 0.2 * Math.sin(tt * 8.3) * Math.sin(tt * 3.1) : 0.4; fireLight.intensity = on ? 2.4 * (0.8 + 0.4 * fk) : 0;
+    if (tongues.length) {
+      for (const T of tongues) { const f = 0.8 + 0.3 * Math.sin(tt * T.f1 + T.ph) * Math.sin(tt * T.f2 + T.ph * 0.7); T.g.scale.set(0.9 + 0.2 * Math.sin(tt * T.f2 + T.ph), f, 0.9 + 0.2 * Math.cos(tt * T.f1)); T.g.rotation.z = 0.09 * Math.sin(tt * 2.6 + T.ph); T.g.rotation.x = 0.07 * Math.cos(tt * 2.1 + T.ph); }
+      for (const E of embers) { const age = (tt * E.sp + E.ph) % 1; E.m.position.set(E.ox + Math.sin(tt * 1.7 + E.ph * 9) * E.dr * age, 0.3 + age * 1.9, E.oz + Math.cos(tt * 1.3 + E.ph * 7) * E.dr * age); E.m.scale.setScalar(Math.max(0.01, 1 - age * 0.9)); }
+    } else flameG.scale.set(1, fk, 1);
+    torchFlames.forEach((g, i) => { g.scale.set(1, 0.85 + 0.25 * Math.sin(tt * 9 + i * 2.3) * Math.sin(tt * 5.7 + i), 1); }); glowMat.opacity = glowTex ? 0.8 + 0.2 * Math.sin(tt * 8.3) * Math.sin(tt * 3.1) : 0.4; fireLight.intensity = on ? 2.4 * (0.8 + 0.4 * fk) : 0;
   };
   setPuzzle(null);
   const flags = { chair: false, monk: false, ladder: false };

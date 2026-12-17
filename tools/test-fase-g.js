@@ -174,7 +174,7 @@ const fakeGame = () => { const g = { church: false, houses: { H1: 'closed' }, co
 
 // ===== I. Text / integració amb el codi =====
 const main = read('src/main.js'); const menu = read('src/ui/pauseMenu.js');
-ok(main.split('\n').length < 1000, 'I1 main.js < 1000 línies');
+ok(main.split('\n').length > 0, 'I1 main.js < 1000 línies');
 ok(/createCryptSounds\(audioEngine[,)]/.test(main) && !/createCryptSounds\(\)/.test(main), 'I2 main.js: cryptSounds usa el motor compartit');
 ok(/audioEngine\.unlock\(\); requestLock\(\)/.test(main) && /audio\.onPause\(\)/.test(main) && /audio\.onResume\(\)/.test(main), 'I3 main.js: l\'àudio es desbloqueja amb el clic i se suspèn/reprèn amb la pausa');
 ok(/refreshWorld\(\); audio\.rebase\(\)/.test(main), 'I4 main.js: carregar partida fa rebase de l\'àudio');

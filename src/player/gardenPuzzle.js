@@ -70,7 +70,7 @@ export function createGardenPuzzle({ sfx = null, sounds = null, colliders = [], 
       if (st.bucket === 'ground') { say(PUZZLE_TEXT.wellEmpty, 6); return null; }
       if (st.bucket === 'carried') { st.bucket = 'tied'; snd('rope', 0.9); say(PUZZLE_TEXT.tie); return { action: 'tie' }; }
       if (st.fished && !st.key) { st.key = true; pick('pickup'); say(PUZZLE_TEXT.key, 7); return { action: 'key' }; }
-      well = { t: 0, rope1: false, drip: false, rope2: false }; say(st.key ? PUZZLE_TEXT.lowerAgain : PUZZLE_TEXT.lower, 4); snd('rope', 1); return { action: 'lower' };
+      well = { t: 0, rope1: false, drip: false, rope2: false }; say(st.key ? PUZZLE_TEXT.lowerAgain : PUZZLE_TEXT.lower, 4); snd('ropeSlide', 1); return { action: 'lower' };
     } });
   // 4. pedra solta (mur nord): examina, o obre amb la clau
   add({ id: 'GAR-STONE', x: PUZZLE.stone.x, z: PUZZLE.stone.z, range: 1.8, facing: 0.35, spatial: sp(1.8), enabled: () => !st.door && !doorAnim,
@@ -95,8 +95,8 @@ export function createGardenPuzzle({ sfx = null, sounds = null, colliders = [], 
       if (!(dt > 0)) return; if (msg.ttl > 0) msg.ttl -= dt; cham.update(dt);
       if (well) {
         well.t += dt;
-        if (!well.rope2 && well.t >= T.down + T.hold) { well.rope2 = true; snd('rope', 1); }
-        if (!well.drip && well.t >= T.down) { well.drip = true; snd('drip', 1); }
+        if (!well.rope2 && well.t >= T.down + T.hold) { well.rope2 = true; snd('ropeSlide', 1); }
+        if (!well.drip && well.t >= T.down) { well.drip = true; snd('splash', 1); }
         if (well.t >= wellTotal) { well = null; if (!st.fished) { st.fished = true; say(PUZZLE_TEXT.fished, 7); } }
       }
       if (doorAnim) { doorT += dt; if (doorT >= CHAMBER.door.openSeconds) { doorAnim = false; doorT = CHAMBER.door.openSeconds; syncPlug(); } }

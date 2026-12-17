@@ -12,6 +12,8 @@ import { installTheme, FONT_PIXEL, TEXT_MIN, PIXEL_GRID, COLORS } from './ui/the
 import { createTitleScreen, GAME_TITLE } from './ui/titleScreen.js'; import { LEGACY_WORLD, lightScale, tunedLights } from './world/artDirection.js'; import { createFlashlight } from './player/flashlight.js';   // Fase N: llanterna.   // Fase K: direcció artística PS2 (?art=legacy)
 import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (porta amb KEY-C, trencaclosques de lloses, cambra i clau)
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
+import { installResponsiveUI } from './ui/responsiveUI.js';
+import { createTouchControls, isTouchDevice, TOUCH } from './input/touchControls.js';
 import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { createFinale } from './player/finale.js'; import { createGardenPuzzle } from './player/gardenPuzzle.js'; import { createWhispers } from './audio/whispers.js'; import { createChamberUI } from './ui/chamberUI.js'; import { SCARE_AUDIO } from './world/gardenData.js'; import { createFinaleDirector, ladderTarget } from './player/finaleDirector.js'; import { gardenColliders, WELL_HOLE, FINALE_FILES } from './world/gardenData.js'; import { createSwing, createGardenAmbience } from './audio/gardenAmbience.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
 import { BELFRY, belfryLightPlan } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
@@ -509,7 +511,7 @@ function slabCellAtCursor() {   // casella (0..8) sota el cursor, o -1; també r
   return { cell: col >= 0 && col < 3 && row >= 0 && row < 3 ? row * 3 + col : -1, colF, rowF };
 }
 function enterSlabMode() {
-  if (slab.state !== 'off' || pause.paused || document.pointerLockElement !== renderer.domElement) return;
+  if (slab.state !== 'off' || pause.paused || !isLocked()) return;
   slab.from = { x: camera.position.x, y: camera.position.y, z: camera.position.z, yaw, pitch };
   slab.state = 'in'; slab.t = 0; slab.drag = null; slab.hover = -1; slab.doneAt = -1;
   slab.cx = window.innerWidth / 2; slab.cy = window.innerHeight / 2;
@@ -705,15 +707,22 @@ document.body.appendChild(inventoryBox);
 // 8. POINTER LOCK (captura del ratolí)
 // -----------------------------------------------------
 // Només es pot activar com a resposta a un clic de l'usuari.
+// Fase X: en pantalles tàctils no hi ha pointer lock; «capturat» vol dir «jugant» (pause.locked) i la pausa es fa amb el botó II.
+const touchMode = isTouchDevice(window);
+function isLocked() { return touchMode ? pause.locked : document.pointerLockElement === renderer.domElement; }
 function requestLock() {
+  if (touchMode) {
+    try { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) { const f = el.requestFullscreen(); if (f && f.catch) f.catch(() => {}); } if (screen.orientation && screen.orientation.lock) { const o = screen.orientation.lock('landscape'); if (o && o.catch) o.catch(() => {}); } } catch (e) { /* no passa res: es juga igual */ }
+    applyLock(true); return;
+  }
   const r = renderer.domElement.requestPointerLock();
   if (r && typeof r.catch === 'function') r.catch(() => { pause.onLockError(); pauseMenu.setHint('El navegador no ha deixat recuperar el ratolí. Torna a fer clic a "Tornar al joc".'); });
 }
 
 // Aquest esdeveniment salta quan el ratolí es captura o s'allibera. ESC amb el ratolí capturat NOMÉS el desactiva (el navegador no
 // envia cap `keydown`): per això la pausa neix aquí (Fase D.3.1). Mentre hi ha pausa, el joc no avança (vegeu animate()).
-document.addEventListener('pointerlockchange', () => {
-  const locked = document.pointerLockElement === renderer.domElement;
+document.addEventListener('pointerlockchange', () => applyLock(document.pointerLockElement === renderer.domElement));
+function applyLock(locked) {
   pause.onLockChange(locked);
   if (locked) { audioEngine.unlock(); audio.onResume(); } else { audio.onPause(); gameplay.reader.close(); }   // Fase G: l'àudio es crea amb el clic i se suspèn en pausa
   if (!locked) leaveSlabMode(true);   // Fase E: en pausa el tauler es tanca a l'instant (l'estat de les lloses es manté)
@@ -725,7 +734,7 @@ document.addEventListener('pointerlockchange', () => {
     velocity.set(0, 0, 0);
     if (pause.started) { overlay.style.display = 'none'; pauseMenu.show(); } else overlay.style.display = 'flex';
   }
-});
+}
 
 document.addEventListener('pointerlockerror', () => {
   console.warn('No s\'ha pogut capturar el ratolí.');
@@ -752,16 +761,16 @@ document.addEventListener('keydown', (e) => {
     if (pause.paused && !e.repeat) pause.onEscape();
     return;
   }
-  if (slab.state !== 'off' && document.pointerLockElement === renderer.domElement) {   // Fase E: mode tauler
+  if (slab.state !== 'off' && isLocked()) {   // Fase E: mode tauler
     if (e.code === 'KeyE' && !e.repeat) leaveSlabMode(false);
     else if (e.code === 'KeyR' && !e.repeat && slab.state === 'on' && !slab.drag && !mausoleum.puzzle.solved) { mausoleum.puzzle.reset(); cryptSounds.play('slab'); }   // les lloses tornen lliscant soles: syncMausoleumVisual les mou cap a la seva casella   // Fase E.2: R reinicia el tauler
     else if (slab.state === 'on' && !slab.drag && !mausoleum.puzzle.solved && /^(Arrow|Key[WASD])/.test(e.code) && slabKeyMove(e.code)) e.preventDefault();
     return;
   }
-  if (document.pointerLockElement === renderer.domElement) setKey(e.code, true); // en pausa no s'acumulen tecles
+  if (isLocked()) setKey(e.code, true); // en pausa no s'acumulen tecles
   // E: interacciona amb UN SOL objecte (el més proper i davant dels ulls): porta de l'església, calaix, arca, clau
   // o porta secreta. Només amb el ratolí capturat i sense repetició de tecla.
-  if (e.code === 'KeyE' && !e.repeat && document.pointerLockElement === renderer.domElement) {
+  if (e.code === 'KeyE' && !e.repeat && (document.pointerLockElement === renderer.domElement || (touchMode && pause.locked))) {
     gameplay.pressE(camera.position.x, camera.position.z, -Math.sin(yaw), -Math.cos(yaw), { level: playerLevel, feetY });
     if (mausoleum.takePuzzleRequest()) enterSlabMode();   // Fase E: E davant del mecanisme de lloses
   }
@@ -774,7 +783,16 @@ document.addEventListener('mouseup', (e) => { if (e.button === 0) endSlabDrag();
 // yaw = girar a esquerra/dreta, pitch = mirar amunt/avall (en radians).
 let yaw = 0;
 let pitch = 0;
-const MAX_PITCH = Math.PI / 2 - 0.05; createGamepad({ active: () => document.pointerLockElement === renderer.domElement, slab: () => slab.state, key: (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c })), look: (dx, dy) => { yaw -= dx; pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy)); }, cursor: (dx, dy) => { slab.cx = Math.max(0, Math.min(window.innerWidth, slab.cx + dx)); slab.cy = Math.max(0, Math.min(window.innerHeight, slab.cy + dy)); }, drag: (on) => (on ? startSlabDrag() : endSlabDrag()), pause: () => document.exitPointerLock(), resume: () => { try { requestLock(); } catch (e) { /* cal un clic */ } } }).start();   // Gairebé 90° (sense girar el cap del revés); Fase R4: comandament
+const MAX_PITCH = Math.PI / 2 - 0.05; createGamepad({ active: () => isLocked(), slab: () => slab.state, key: (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c })), look: (dx, dy) => { yaw -= dx; pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy)); }, cursor: (dx, dy) => { slab.cx = Math.max(0, Math.min(window.innerWidth, slab.cx + dx)); slab.cy = Math.max(0, Math.min(window.innerHeight, slab.cy + dy)); }, drag: (on) => (on ? startSlabDrag() : endSlabDrag()), pause: () => document.exitPointerLock(), resume: () => { try { requestLock(); } catch (e) { /* cal un clic */ } } }).start();   // Gairebé 90° (sense girar el cap del revés); Fase R4: comandament
+// Fase X: controls tàctils (mòbil/tauleta). Només es munten en dispositius tàctils; teclat, ratolí i comandament no canvien.
+const touchUI = touchMode ? createTouchControls({ doc: document, win: window,
+  key: (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c })),
+  look: (dx, dy) => { if (chamUI.isOpen) { chamUI.handleMove(dx, dy); return; } yaw -= dx * TOUCH.lookSens; pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy * TOUCH.lookSens)); },
+  pointerDown: (x, y) => { slab.cx = x; slab.cy = y; startSlabDrag(); },
+  pointerMove: (x, y) => { if (slab.state === 'on') { slab.cx = Math.max(0, Math.min(window.innerWidth, x)); slab.cy = Math.max(0, Math.min(window.innerHeight, y)); } },
+  pointerUp: () => endSlabDrag(), tap: () => { if (chamUI.kind === 'pent') chamUI.handleClick(); },
+  onPause: () => { if (pause.locked) applyLock(false); },
+  mode: () => (!pause.locked ? 'off' : slab.state !== 'off' ? 'slab' : chamUI.isOpen ? chamUI.kind : 'play') }) : null;
 
 document.addEventListener('mousemove', (e) => {
   // Només girem si el ratolí està capturat i el moviment és fiable (sense el salt que alguns navegadors fan en recuperar el ratolí).
@@ -800,7 +818,7 @@ const forwardDir = new THREE.Vector3();
 const rightDir = new THREE.Vector3();
 
 function updateHud() { // indicació d'E, missatge i inventari
-  const locked = document.pointerLockElement === renderer.domElement;
+  const locked = isLocked();
   const hintText = locked && slab.state === 'on' ? (mausoleum.puzzle.solved ? '' : 'Arrossega les lloses al forat - R - reiniciar - E - sortir') : locked && slab.state !== 'off' ? '' : locked ? (gameplay.prompt || gameplay.hint(camera.position.x, camera.position.z)) : ''; // sense objectiu: indicació discreta de l'altar (D.3)
   if (doorHint.textContent !== hintText) { doorHint.textContent = hintText; doorHint.style.display = hintText ? 'block' : 'none'; }
   const msgText = gameplay.message || sewer.message || cabinets.message || gardenPuzzle.message;
@@ -872,7 +890,7 @@ function updatePlayer(dt) {
   cryptFrame(dt, gameTime);
   syncCryptVisual(camera.position.x, camera.position.z, -Math.sin(yaw), -Math.cos(yaw));
   trackProgress();
-  updateHud(); finaleDir.update(dt); gardenPuzzle.update(dt); chamUI.update(dt); if (village.garden) village.garden.setPuzzle(gardenPuzzle.view());   // Fase T: seqüència final / pou / jardí (pot forçar la pose del jugador)
+  updateHud(); finaleDir.update(dt); gardenPuzzle.update(dt); chamUI.update(dt); if (touchUI) touchUI.update(); if (village.garden) village.garden.setPuzzle(gardenPuzzle.view());   // Fase T: seqüència final / pou / jardí (pot forçar la pose del jugador)
 
   // Apliquem la rotació a la càmera.
   camera.rotation.y = yaw;
@@ -954,6 +972,7 @@ const pauseMenu = createPauseMenu({
   },
   actions: { resume: () => pause.resume(), save: doSave, load: doLoad },
 });
+installResponsiveUI(document);   // Fase X: menú de pausa i portada adaptables (després de crear-los, perquè la seva fulla d'estil els guanyi)
 const audio = createAudioSystem({   // Fase G: ambients, passos, sons d'interacció i música (observa l'estat; no toca cap mecànica)
   engine: audioEngine, cryptSounds, samples, game: gameplay, secretKeys: SECRET_DOOR.slots.map((q) => q.key), containerKinds: Object.fromEntries(KEYS.map((k) => [k.container, k.reveal])),
   classifier: createZoneClassifier({ zones: mapData.zones, mausoleum: MAUSOLEUM, belfry: BELFRY }),

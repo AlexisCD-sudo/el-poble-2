@@ -72,7 +72,21 @@ export function createCryptSounds(engine = null, { override = null } = {}) {   /
     wind(t) { filtered(3.6, t, 'bandpass', 380, 240, 0.11, 1.4); filtered(3.2, t + 0.3, 'lowpass', 260, 140, 0.09, 1.2); },                                          // ràfega suau i greu
     branch(t) { tone(150, t, 0.9, 0.05, 'sawtooth', 96); filtered(0.7, t, 'bandpass', 900, 420, 0.05, 0.12); filtered(0.07, t + 0.55, 'bandpass', 2400, 1500, 0.04, 0.004); },   // una branca seca que gemega i fa un clic
     distant(t) { filtered(1.3, t, 'lowpass', 180, 70, 0.16, 0.2); tone(62, t + 0.05, 1.1, 0.06, 'sine', 48); },                                                     // un cop sord molt llunyà
-    rung(t) { const f = 700 + Math.random() * 160; tone(f, t, 0.16, 0.08, 'triangle', f * 0.8); tone(f * 2.3, t, 0.09, 0.03, 'sine'); filtered(0.05, t, 'bandpass', 2600, 1800, 0.05, 0.002); },   // clac metàl·lic d'un travesser
+    // Fase X: graó d'escala = dos copets secs i petits (mà i peu) de fusta, amb soroll filtrat curt i un cos greu molt breu; cap to net.
+    rung(t) {
+      const r = () => 0.85 + Math.random() * 0.3; const a = r();
+      filtered(0.045, t, 'bandpass', 1500 * a, 900, 0.16, 0.002); tone(135 * a, t, 0.07, 0.11, 'sine', 95);
+      const t2 = t + 0.1 + Math.random() * 0.06; const b = r();
+      filtered(0.04, t2, 'bandpass', 1900 * b, 1100, 0.1, 0.002); tone(165 * b, t2, 0.06, 0.07, 'sine', 110);
+    },
+    // Fase X: la galleda baixa per la corda (fregament suau de cànem i fusta, sense tons) i toca l'aigua (xip-xap: cop mat, bombolles i gotes).
+    ropeSlide(t) { filtered(0.9, t, 'bandpass', 700, 420, 0.07, 0.15); filtered(0.8, t + 0.15, 'highpass', 2600, 1800, 0.025, 0.2); filtered(0.07, t + 0.35, 'bandpass', 260, 200, 0.06, 0.004); },
+    splash(t) {
+      filtered(0.3, t, 'lowpass', 1800, 300, 0.3, 0.004); filtered(0.5, t + 0.02, 'bandpass', 1100, 500, 0.12, 0.02);
+      tone(120, t, 0.14, 0.14, 'sine', 70);
+      for (let i = 0; i < 5; i++) { const f = 350 + Math.random() * 500; tone(f, t + 0.06 + i * (0.05 + Math.random() * 0.05), 0.07, 0.04, 'sine', f * 1.6); }
+      filtered(0.12, t + 0.45, 'bandpass', 1400, 900, 0.03, 0.01);
+    },
     // --- Fase U: sons de reserva de la seqüència final (si els .mp3 de public/audio no hi són) ---
     intrigue(t) { tone(55, t, 3.0, 0.09, 'sine', 48); filtered(3.0, t, 'lowpass', 220, 90, 0.1, 1.2); tone(311, t + 0.8, 2.0, 0.018, 'triangle', 294); },
     intrigue2(t) { tone(46, t, 3.0, 0.1, 'sine', 40); filtered(3.0, t, 'bandpass', 160, 70, 0.08, 1.0); tone(233, t + 1.2, 1.6, 0.015, 'triangle', 220); },

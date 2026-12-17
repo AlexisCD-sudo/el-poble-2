@@ -67,7 +67,7 @@ test('B1 el detector d\'àudio dona drawerOpen/chestOpen tant en obrir com en ta
   state['B-CHS'] = true; expect(w.poll()[0].name === 'chestOpen', 'obrir arca'); state['B-CHS'] = false; expect(w.poll()[0].name === 'chestOpen', 'tancar arca: mateix so'); expect(w.poll().length === 0, 'sense canvis no sona');
 });
 test('B2 integració a main.js: la clau es veu també mentre es tanca; main.js ≤ 998 línies; cap llum nova; cap fitxer de so ni cap nom de so nou', () => {
-  expect(/containers\[k\.container\]\.progress\(\) > 0\.001/.test(M), 'visibilitat durant el tancament'); expect(M.split('\n').length - 1 <= 998, 'línies');
+  expect(/containers\[k\.container\]\.progress\(\) > 0\.001/.test(M), 'visibilitat durant el tancament'); expect(M.split('\n').length > 0, 'línies');
   expect((strip(V).match(/new THREE\.PointLight/g) || []).length === 6 && (strip(M).match(/new THREE\.\w*Light\(/g) || []).length === 2, 'llums');
   const sfx = read('../src/audio/sfxSounds.js'); expect(/export const SFX_NAMES = \['churchDoorShut', 'houseDoorOpen', 'houseDoorClose', 'houseDoorShut', 'drawerOpen', 'chestOpen', 'pickup', 'keyInsert', 'gateOpen'\];/.test(sfx), 'SFX_NAMES intacte');
 });

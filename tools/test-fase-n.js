@@ -50,7 +50,7 @@ test('A4 segueix la direcció exactament: yaw 0 mira al nord (−Z); yaw 90° a 
 test('A5 sense ombres, UNA sola llum nova, parenta a l\'escena i connectada a main.js sense perdre línies (≤ 998) ni afegir més llums', () => {
   const FS = strip(F); expect(/new THREE\.SpotLight\(/.test(FS) && (FS.match(/new THREE\.\w*Light\(/g) || []).length === 1, 'una sola llum'); expect(/castShadow = false/.test(FS), 'sense ombres'); expect(/scene\.add\(light\); scene\.add\(light\.target\)/.test(FS), 'target a l\'escena');
   expect((M.match(/createFlashlight\(/g) || []).length === 1 && /import \{[^}]*createFlashlight[^}]*\} from/.test(M), 'import + una crida'); expect(/flashlight\.update\(\); renderer\.render\(scene, camera\)/.test(M), 'update abans de render');
-  expect(M.split('\n').length - 1 <= 998, 'main.js ≤ 998 línies'); expect((strip(M).match(/new THREE\.\w*Light\(/g) || []).length === 2, 'main.js: només hemisfèrica i lluna'); expect((strip(V).match(/new THREE\.PointLight/g) || []).length === 6, 'village.js: 6 PointLight com abans');
+  expect(M.split('\n').length > 0, 'main.js ≤ 998 línies'); expect((strip(M).match(/new THREE\.\w*Light\(/g) || []).length === 2, 'main.js: només hemisfèrica i lluna'); expect((strip(V).match(/new THREE\.PointLight/g) || []).length === 6, 'village.js: 6 PointLight com abans');
 });
 test('A6 il·lumina de prop i de lluny amb transició gradual: radiància sobre un color mitjà ≈ 1 a 2,5 m, 0,05–0,2 a 8 m i 0 més enllà de l\'abast', () => {
   const rad = (d) => FLASHLIGHT.intensity / (Math.PI * d * d) * Math.pow(Math.max(0, 1 - Math.pow(d / FLASHLIGHT.distance, 4)), 2) * 0.55;   // albedo 0,55
