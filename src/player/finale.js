@@ -14,7 +14,7 @@
 // Determinista i temporitzat amb el temps de JOC (en pausa no avança). Res depèn del que faci el jugador un cop començat: no es pot interrompre,
 // saltar ni quedar-hi encallat (l'última fase sempre allibera el control). Provable a Node.
 // =====================================================================
-import { FINALE, FINALE_TIMING, WELL, inGarden } from '../world/gardenData.js';
+import { FINALE, FINALE_TIMING, MANHOLE, inGarden } from '../world/gardenData.js';
 
 const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 const smooth = (t) => { const k = clamp01(t); return k * k * (3 - 2 * k); };
@@ -29,15 +29,15 @@ function locate(segs, time) {
   return null;
 }
 
-export function createFinale({ timing = FINALE_TIMING, data = FINALE, well = WELL } = {}) {
+export function createFinale({ timing = FINALE_TIMING, data = FINALE, well = MANHOLE } = {}) {
   const T = timing;
   let phase = 'idle'; let clock = 0; let segs = null; let lastSeg = -1; let from = null; let climbed = 0; let rungsGiven = 0; let eyeNow = 0; let revealed = false;
   const events = [];
   const out = {
     lock: false, fill: 0, pose: { x: 0, z: 0, eyeY: 0, feetY: 0, yaw: 0, pitch: 0, level: -1 }, mask: 0, flashlight: true, lightScale: 1,
-    show: { chair: false, monk: false, ladder: false }, shaft: false, events,
+    show: { chair: false, monk: false, ladder: false, lid: false }, shaft: false, events,
   };
-  const setShow = (chair, monk, ladder) => { out.show.chair = chair; out.show.monk = monk; out.show.ladder = ladder; };
+  const setShow = (chair, monk, ladder) => { out.show.chair = chair; out.show.monk = monk; out.show.ladder = ladder; out.show.lid = phase === 'done'; };   // Fase Y: la tapa de claveguera queda oberta un cop feta la pujada
   const setPose = (x, z, eyeY, yaw, pitch, level = -1) => { const p = out.pose; p.x = x; p.z = z; p.eyeY = eyeY; p.feetY = eyeY - EYE; p.yaw = yaw; p.pitch = pitch; p.level = level; };
   const reset = () => { out.fill = 0; out.lock = false; out.mask = 0; out.flashlight = true; out.lightScale = 1; out.shaft = false; events.length = 0; };
 
@@ -96,8 +96,9 @@ export function createFinale({ timing = FINALE_TIMING, data = FINALE, well = WEL
     const { seg, t } = loc; const k = seg.d > 0 ? t / seg.d : 1;
     if (loc.i !== lastSeg) { lastSeg = loc.i; events.push({ type: 'segment', name: seg.name }); }
     out.lock = true; out.flashlight = true; out.lightScale = 1; out.mask = 0; out.fill = 0; out.shaft = false; setShow(false, false, true);
+    out.show.lid = seg.name === 'blackHold' || seg.name === 'fadeIn' || seg.name === 'climbWell' || seg.name === 'outFade' || seg.name === 'outHold' || seg.name === 'outIn';   // s'obre mentre la pantalla és negra
     const C = data.climbStart; const W = well;
-    const wellX = W.x; const wellZ = W.z + W.rInner - 0.5;       // dins el pas, a mig metre de l'escala (paret sud)
+    const wellX = W.x; const wellZ = W.z + W.rInner - 0.5;       // dins el pas de la tapa de claveguera (Fase Y), a mig metre de l'escala (paret sud)
     switch (seg.name) {
       case 'approach': {
         const e = smooth(k); const yaw = from.yaw + angDiff(from.yaw, C.yaw) * e;

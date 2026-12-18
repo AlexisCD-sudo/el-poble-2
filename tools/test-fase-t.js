@@ -9,7 +9,7 @@ import { createBelfry } from '../src/player/belfry.js';
 import { BELFRY } from '../src/world/belfryData.js';
 import { createSewer, validateSewerState } from '../src/player/sewer.js';
 import { SEWER_AREAS, SEWER_WALLS, SOLUTION } from '../src/world/sewerData.js';
-import { GARDEN, WELL, WELL_HOLE, GARDEN_TREES, SWING, FINALE, FINALE_TIMING, gardenColliders, inGarden } from '../src/world/gardenData.js';
+import { GARDEN, WELL, WELL_HOLE, MANHOLE, MANHOLE_HOLE, GARDEN_TREES, SWING, FINALE, FINALE_TIMING, gardenColliders, inGarden } from '../src/world/gardenData.js';
 import { createFinale } from '../src/player/finale.js';
 import { createFinaleDirector, ladderTarget } from '../src/player/finaleDirector.js';
 import { createSwing, createGardenAmbience } from '../src/audio/gardenAmbience.js';
@@ -47,20 +47,30 @@ test('el jardí no se solapa amb cap col·lisió existent (nivell 0)', () => {
 });
 test('tots els col·lidors del jardí són de nivell 0 (a sota hi ha clavegueres)', () => expect(W.gar.every((c) => c.level === 0) && W.gar.length >= 12, 'nivell'));
 test('el jardí és tancat: cap camí lliure fora del clos (BFS des de la sortida del pou)', () => {
-  const step = 0.25; const seen = new Set(); const q = [[WELL.exit.x, WELL.exit.z]]; seen.add(`${WELL.exit.x},${WELL.exit.z}`); let n = 0;
+  const step = 0.25; const seen = new Set(); const q = [[MANHOLE.exit.x, MANHOLE.exit.z]]; seen.add(`${MANHOLE.exit.x},${MANHOLE.exit.z}`); let n = 0;
   while (q.length) {
     const [x, z] = q.pop(); n++; expect(x > -30 && x < -9 && z > -16 && z < 0, `s'escapa a (${x},${z})`);
     for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const nx = +(x + dx).toFixed(3); const nz = +(z + dz).toFixed(3); const k = `${nx},${nz}`; if (!seen.has(k) && open0(nx, nz)) { seen.add(k); q.push([nx, nz]); } }
   }
   expect(n > 400, `zona massa petita (${n})`);
 });
-test('la sortida del pou, el gronxador i cada arbre són en lliure', () => {
-  expect(open0(WELL.exit.x, WELL.exit.z), 'sortida'); expect(open0(SWING.x, SWING.z + 1), 'davant el gronxador');
+test('la sortida de la tapa de claveguera, el gronxador i cada arbre són en lliure', () => {
+  expect(open0(MANHOLE.exit.x, MANHOLE.exit.z), 'sortida'); expect(open0(SWING.x, SWING.z + 1), 'davant el gronxador');
   for (const t of GARDEN_TREES) expect(inGarden(t.visual.center.x, t.visual.center.z), 'arbre fora');
-  expect(!open0(WELL.x, WELL.z), 'el pou ha de bloquejar'); expect(!open0(WELL.x + 1.4, WELL.z), 'anell');
+  expect(!open0(WELL.x, WELL.z), 'el pou ha de bloquejar'); expect(!open0(MANHOLE.x, MANHOLE.z), 'la tapa ha de bloquejar'); expect(!open0(WELL.x + 1.4, WELL.z), 'anell');
 });
 test('el forat del terra és dins l\'anell del pou', () => {
   for (const [x, z] of [[WELL_HOLE.xMin, WELL_HOLE.zMin], [WELL_HOLE.xMax, WELL_HOLE.zMax]]) { const d = Math.hypot(x - WELL.x, z - WELL.z); expect(d < WELL.rOuter - 0.05 && d > WELL.rInner - 0.01, `racó ${d}`); }
+});
+test('Fase Y: el forat de la tapa és dins l\'anell, i la tapa (oberta i tancada) no toca el gronxador, el pou, els arbres ni els murs', () => {
+  for (const [x, z] of [[MANHOLE_HOLE.xMin, MANHOLE_HOLE.zMin], [MANHOLE_HOLE.xMax, MANHOLE_HOLE.zMax]]) { const d = Math.hypot(x - MANHOLE.x, z - MANHOLE.z); expect(d < MANHOLE.rOuter - 0.02 && d > MANHOLE.rInner - 0.05, `racó ${d}`); }
+  const C = GARDEN.clos; const spots = [[MANHOLE.x, MANHOLE.z, MANHOLE.rOuter], [MANHOLE.lidOpen.x, MANHOLE.lidOpen.z, MANHOLE.lidR]];
+  for (const [x, z, r] of spots) {
+    expect(x - r > C.xMin && x + r < C.xMax && z - r > C.zMin && z + r < C.zMax - 0.1, 'fora del clos');
+    expect(Math.hypot(x - SWING.x, z - SWING.z) > r + SWING.halfW + 2, 'massa a prop del gronxador'); expect(Math.hypot(x - WELL.x, z - WELL.z) > r + WELL.rOuter + 1.5, 'massa a prop del pou');
+    for (const t of GARDEN_TREES) expect(Math.hypot(x - t.visual.center.x, z - t.visual.center.z) > r + t.visual.trunkRadius + 0.2, 'arbre');
+  }
+  expect(Math.hypot(MANHOLE.exit.x - MANHOLE.x, MANHOLE.exit.z - MANHOLE.z) > MANHOLE.rOuter + 0.4, 'sortida massa a prop de la tapa');
 });
 test('l\'escala de les parets M-W3 continua amb GAR-S (sense escletxa)', () => {
   const m = LAY.WALLS.find((w) => w.id === 'M-W3').collision; const g = GARDEN.walls.find((w) => w.id === 'GAR-S');
@@ -160,16 +170,16 @@ test('pujada: control tancat, camí continu, la sala i el pou es connecten nomé
   expect(jumps === 2, `salts esperats 2 (sala→pou, pou→jardí), n'hi ha ${jumps}`);
   const room = log.filter((l) => l.pose.level === -1); expect(room.every((l) => l.pose.eyeY < FINALE.ceilY - 0.05), 'el cap travessa el sostre'); expect(room.every((l) => !l.shaft), 'shaft a la sala');
   const sh = log.filter((l) => l.shaft); expect(sh.length > 200 && sh.every((l) => l.pose.level === 0), 'tram del pou'); expect(sh.every((l) => l.pose.eyeY < 0), 'el cap surt del terra abans del tall');
-  expect(sh.every((l) => Math.hypot(l.pose.x - WELL.x, l.pose.z - WELL.z) < WELL.rInner - 0.15), 'fora del pas');
+  expect(sh.every((l) => Math.hypot(l.pose.x - MANHOLE.x, l.pose.z - MANHOLE.z) < MANHOLE.rInner - 0.01), 'fora del pas');
   const climbRoom = room.filter((l) => l.mask < 1); for (let i = 1; i < climbRoom.length; i++) expect(climbRoom[i].pose.eyeY >= climbRoom[i - 1].pose.eyeY - 1e-9 || climbRoom[i].t - climbRoom[i - 1].t > 0.1, 'baixa');
-  const e = log[log.length - 1].pose; expect(Math.hypot(e.x - WELL.exit.x, e.z - WELL.exit.z) < 1e-9 && e.level === 0 && Math.abs(e.feetY) < 1e-9, 'pose final'); expect(open0(e.x, e.z), 'surt dins d\'un col·lidor');
+  const e = log[log.length - 1].pose; expect(Math.hypot(e.x - MANHOLE.exit.x, e.z - MANHOLE.exit.z) < 1e-9 && e.level === 0 && Math.abs(e.feetY) < 1e-9, 'pose final'); expect(open0(e.x, e.z), 'surt dins d\'un col·lidor');
   expect(log[log.length - 1].mask < 0.01 || log[log.length - 1].mask === 0, 'màscara final'); expect(log.filter((l) => l.ev.includes('rung')).length >= 8, 'sense clics d\'escala');
 });
 test('pujada robusta amb fotogrames irregulars', () => {
   for (let k = 0; k < 10; k++) { seed = 300 + k; const { f, log } = runClimb(() => (rnd() < 0.1 ? 0 : rnd() * 0.08)); expect(f.phase === 'done', 'no acaba'); expect(log.every((l) => Number.isFinite(l.pose.eyeY + l.mask)), 'NaN'); }
 });
 test('després de sortir, el pou bloqueja (no es pot tornar a caure) i la fase queda en done', () => {
-  const { f } = runClimb(() => 1 / 60); expect(f.phase === 'done' && f.persisted && !f.busy, 'estat'); expect(!open0(WELL.x, WELL.z + 0.9), 'es pot entrar al pou');
+  const { f } = runClimb(() => 1 / 60); expect(f.phase === 'done' && f.persisted && !f.busy, 'estat'); expect(!open0(MANHOLE.x, MANHOLE.z + 0.5), 'es pot entrar al pas de la tapa');
 });
 
 console.log('FASE T — director (màscara, llanterna, llum, excepcions)');

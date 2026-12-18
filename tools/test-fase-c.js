@@ -465,7 +465,8 @@ test('Llums de les cases: petites zones càlides (visibles però no ben il·lumi
   }
 });
 test('Flames: cada casa continua tenint flames visibles (sprite de halo petit i tènue per espelma) i el halo de les cases és més petit que el dels fanals', () => {
-  let houseHalos = 0; village.root.traverse((o) => { if (o.isSprite && o.material && o.material.opacity === 0.4 && o.scale.x < 0.5) houseHalos++; });
+  let houseHalos = 0; const inWardrobe = (o) => { for (let q = o; q; q = q.parent) if (q.name === 'WardrobeCandle') return true; return false; };   // Fase Q: l'espelma sola de l'armari té el seu propi halo (es prova a test-fase-p.js); aquí només compten les espelmes i el canelobre de les cases
+  village.root.traverse((o) => { if (o.isSprite && o.material && o.material.opacity === 0.4 && o.scale.x < 0.5 && !inWardrobe(o)) houseHalos++; });
   expect(houseHalos === CANDLES.length + 2, `${houseHalos} halos de flames de casa (esperats ${CANDLES.length + 2}: espelmes + 2 del canelobre)`);
 });
 

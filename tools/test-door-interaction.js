@@ -48,17 +48,17 @@ for (const id of ['D2', 'D3', 'D4']) {
   });
   for (const inside of [false, true]) {
     const where = inside ? 'des de dins' : 'des de fora';
-    test(`${id} ${where}: a 1,5 m i mirant-la, SÍ es pot activar; la indicació «E — obrir la porta» apareix`, () => {
+    test(`${id} ${where}: a 1,5 m i mirant-la, SÍ es pot activar; la indicació «E - obrir la porta» apareix`, () => {
       const { g } = newGame(); const p = at(door, 1.5, inside);
       g.update(dt, p.px, p.pz, p.dir[0], p.dir[1], view0);
-      expect(g.prompt === 'E — obrir la porta', `indicació «${g.prompt}»`);
+      expect(g.prompt === 'E - obrir la porta', `indicació «${g.prompt}»`);
       expect(g.pressE(p.px, p.pz, p.dir[0], p.dir[1], view0) === id, 'E no ha activat la porta');
     });
     test(`${id} ${where}: a 1,79 m sí; a 1,85 m, 3 m i 6 m NO (cap indicació, E no fa res)`, () => {
       for (const [dist, ok] of [[1.79, true], [1.85, false], [3.0, false], [6.0, false]]) {
         const { g, houseDoors } = newGame(); const p = at(door, dist, inside);
         g.update(dt, p.px, p.pz, p.dir[0], p.dir[1], view0);
-        expect((g.prompt === 'E — obrir la porta') === ok, `${dist} m: indicació «${g.prompt}»`);
+        expect((g.prompt === 'E - obrir la porta') === ok, `${dist} m: indicació «${g.prompt}»`);
         const r = g.pressE(p.px, p.pz, p.dir[0], p.dir[1], view0);
         const h = houseDoors.find((q) => q.id === id);
         expect((r === id) === ok && (h.state !== 'closed' || h.angle > 0 || h.target > 0) === ok, `${dist} m: E ${r === id ? 'ha obert' : 'no ha fet res'}`);
@@ -135,7 +135,7 @@ test('Les portes continuen obrint-se i tancant-se (E, ~1 s, col·lisió segons l
     expect(g.pressE(p.px, p.pz, p.dir[0], p.dir[1], view0) === id, `${id}: E des de fora`);
     for (let t = 0; t < 1.5; t += dt) g.update(dt, p.px, p.pz, p.dir[0], p.dir[1], view0);
     expect(hd.isOpen() && hd.collider.enabled === false, `${id}: oberta, col·lisió inactiva`);
-    expect(g.prompt === 'E — tancar la porta', `${id}: indicació «${g.prompt}»`);
+    expect(g.prompt === 'E - tancar la porta', `${id}: indicació «${g.prompt}»`);
     expect(g.pressE(p.px, p.pz, p.dir[0], p.dir[1], view0) === id, `${id}: E per tancar`);
     for (let t = 0; t < 1.5; t += dt) g.update(dt, p.px, p.pz, p.dir[0], p.dir[1], view0);
     expect(hd.isClosed() && hd.collider.enabled === true, `${id}: tornada a tancar`);

@@ -5,12 +5,13 @@
 // mateixos materials, la mateixa tècnica de Builder (peces fusionades per material) i el mateix estil low-poly / píxel-art que la resta.
 //   · Jardí: clos de 14 × 8,6 m (terra irregular amb herba, mates altes, mates seques, males herbes, 2 arbres morts, gronxador, pou de pedra, atrezzo).
 //   · Pou: anell de pedra + pas intern (pedra gastada) fins a y −4,7 amb l'escala de ferro a la paret sud; el pla del terra hi té un forat (WELL_HOLE, a main.js) i es veu el fons.
+//   · Fase Y: TAPA DE CLAVEGUERA al racó sud-est (MANHOLE): anell de ferro, pas i escala; la pujada de les clavegueres surt per aquí (tapa oberta a terra després). El pou és només del puzle.
 //   · Sala final (clavegueres): cadira, monjo (esquena), escala de ferro i forat fosc al sostre. La seqüència els mostra/amaga (setFinale).
 // `H` = ajudes de village.js (Builder, makeGroup, jit, texBox, TILE, addLimb, cemDeadTree, mulberry32): s'injecten per no crear una importació circular.
 // =====================================================================
 import * as THREE from 'three';
 import { drawDigits, digitsWidth } from '../ui/pixelDigits.js';
-import { GARDEN, WELL, GARDEN_TREES, SWING, FINALE, GARDEN_CRATE, FINALE_LIGHT, CHAMBER, PUZZLE, CHAM2, FOREST_PATH, pathSamples, pathPoles, pathTorches, distToPath } from './gardenData.js';
+import { GARDEN, WELL, MANHOLE, GARDEN_TREES, SWING, FINALE, GARDEN_CRATE, FINALE_LIGHT, CHAMBER, PUZZLE, CHAM2, FOREST_PATH, FOREST_ENCLOSURE, EASTER_EGG, enclosurePoles, inEnclosure, pathSamples, pathPoles, pathTorches, distToPath } from './gardenData.js';
 
 const pick = (a, r) => a[Math.floor(r() * a.length)];
 const DRY = [0xc8b884, 0xb8a874, 0xd0c090, 0xa89a6c];       // herba seca (multiplica el verd de la textura)
@@ -52,7 +53,8 @@ export function gardenSoilGeometry(rnd, cell = 0.25) {
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const cx = x0 + (i + 0.5) * sx; const cz = z0 + (j + 0.5) * sz;
     const far = Math.hypot(Math.abs(cx - WELL.x) + sx / 2, Math.abs(cz - WELL.z) + sz / 2);
-    if (far <= WELL.rOuter - 0.04) continue;                         // cap cel·la no pot tapar l'obertura (r < 0,85): amb cel·les de 0,25 m la diagonal és 0,35
+    const farM = Math.hypot(Math.abs(cx - MANHOLE.x) + sx / 2, Math.abs(cz - MANHOLE.z) + sz / 2);   // Fase Y: forat de la tapa de claveguera
+    if (far <= WELL.rOuter - 0.04 || farM <= MANHOLE.rOuter - 0.04) continue;                         // cap cel·la no pot tapar l'obertura (r < 0,85): amb cel·les de 0,25 m la diagonal és 0,35
     const a = vert(i, j); const b = vert(i + 1, j); const c = vert(i, j + 1); const d = vert(i + 1, j + 1);
     idx.push(a, c, b, b, c, d);                                        // cap amunt (+Y)
   }
@@ -94,7 +96,7 @@ export function buildGarden({ mats, parent, H }) {
   const soil = new THREE.Mesh(gardenSoilGeometry(H.mulberry32(7301)), mats.soil); soil.name = 'Garden-soil'; soil.position.y = 0.02; soil.receiveShadow = true; root.add(soil);
 
   const props = makeGroup('GardenProps'); const b = new Builder(props, mats, 7310); const r = b.rnd;
-  const free = (x, z, m) => x > C.xMin + m && x < C.xMax - m && z > C.zMin + m && z < C.zMax - m && Math.hypot(x - WELL.x, z - WELL.z) > WELL.rOuter + m
+  const free = (x, z, m) => x > C.xMin + m && x < C.xMax - m && z > C.zMin + m && z < C.zMax - m && Math.hypot(x - WELL.x, z - WELL.z) > WELL.rOuter + m && Math.hypot(x - MANHOLE.x, z - MANHOLE.z) > MANHOLE.rOuter + m
     && !GARDEN_TREES.some((t) => Math.hypot(x - t.visual.center.x, z - t.visual.center.z) < t.visual.trunkRadius + m)
     && !(x > SWING.x - SWING.halfW - 0.3 && x < SWING.x + SWING.halfW + 0.3 && Math.abs(z - SWING.z) < 0.8);   // sota el gronxador no hi creix res
   const card = (x, z, s, tint) => { b.add('grass', new THREE.PlaneGeometry(s, s * 0.9), x, s * 0.45, z, { tint, rotY: r() * 1.5 }); b.add('grass', new THREE.PlaneGeometry(s, s * 0.9), x, s * 0.45, z, { tint, rotY: Math.PI / 2 + r() * 1.5 }); };
@@ -160,6 +162,23 @@ export function buildGarden({ mats, parent, H }) {
     for (const sx of [-1.5, 1.5]) b.box('wood', { xMin: WELL.x + sx - 0.07, xMax: WELL.x + sx + 0.07, yMin: 0, yMax: 2.15, zMin: WELL.z - 0.07, zMax: WELL.z + 0.07 }, jit(0x5c4a3a, 0.1, r));
     b.box('wood', { xMin: WELL.x - 1.65, xMax: WELL.x + 1.65, yMin: 2.1, yMax: 2.24, zMin: WELL.z - 0.075, zMax: WELL.z + 0.075 }, jit(0x54443a, 0.1, r));
     b.add('plainD', new THREE.CylinderGeometry(0.16, 0.16, 0.06, 8).rotateZ(Math.PI / 2), WELL.x, 1.96, WELL.z, { tint: 0x4a4038 });
+  }
+
+  // ---------------------------------------------------------------- Fase Y: la tapa de claveguera (racó sud-est)
+  // Anell de ferro rasant (amb el pas fosc per dins i l'escala a la paret sud) i la tapa en dos estats: tancada sobre el forat / oberta, a terra, al costat.
+  const lidClosed = makeGroup('ManholeLidClosed'); const lidOpen = makeGroup('ManholeLidOpen'); lidClosed.userData.dynamic = true; lidOpen.userData.dynamic = true;
+  {
+    const M = MANHOLE;
+    b.add('plainD', new THREE.RingGeometry(M.rInner - 0.02, M.rOuter, 16).rotateX(-Math.PI / 2), M.x, 0.035, M.z, { tint: 0x4a4540 });                 // marc de ferro rasant
+    b.add('stoneWorn', innerTubeGeometry(M.x, M.z, M.rInner - 0.02, M.shaftBottom, 0.03, 12, TILE.stoneWorn), 0, 0, 0, { tint: jit(0x4e525c, 0.04, r) });   // paret del pas
+    b.add('stoneWorn', new THREE.CircleGeometry(M.rInner, 12).rotateX(-Math.PI / 2), M.x, M.shaftBottom + 0.01, M.z, { tint: 0x2a2c32 });                // fons
+    const lz = M.z + M.rInner - 0.05; const y0 = M.shaftBottom + 0.05; const y1 = 0.9;
+    for (const sx of [-0.2, 0.2]) b.box('plainD', { xMin: M.x + sx - 0.025, xMax: M.x + sx + 0.025, yMin: y0, yMax: y1, zMin: lz - 0.05, zMax: lz }, 0x4a4540);
+    for (let y = y0 + 0.2; y < y1 - 0.05; y += 0.3) b.box('plainD', { xMin: M.x - 0.2, xMax: M.x + 0.2, yMin: y, yMax: y + 0.03, zMin: lz - 0.07, zMax: lz - 0.03 }, jit(0x5a4a3e, 0.08, r));
+    const lidGeo = () => new THREE.CylinderGeometry(M.lidR, M.lidR, 0.05, 16);
+    const lb = new Builder(lidClosed, mats, 7377); lb.add('metal', lidGeo(), M.x, 0.05, M.z, { tint: 0x5a5650 }); lb.add('plainD', new THREE.RingGeometry(0.18, 0.3, 12).rotateX(-Math.PI / 2), M.x, 0.077, M.z, { tint: 0x3a3632 }); lb.finish();
+    const ob = new Builder(lidOpen, mats, 7378); ob.add('metal', lidGeo(), M.lidOpen.x, 0.045, M.lidOpen.z, { tint: 0x5a5650 }); ob.add('plainD', new THREE.RingGeometry(0.18, 0.3, 12).rotateX(-Math.PI / 2), M.lidOpen.x, 0.072, M.lidOpen.z, { tint: 0x3a3632 }); ob.finish();
+    lidOpen.visible = false; root.add(lidClosed); root.add(lidOpen);
   }
 
   // ---------------------------------------------------------------- atrezzo inventat (només visual, tret de la caixa)
@@ -317,7 +336,7 @@ export function buildGarden({ mats, parent, H }) {
   { const forest = makeGroup('GardenForestPath', 'GAR-FP'); const fb = new Builder(forest, mats, 7390); const fr = fb.rnd;
     // Fase W (retoc): terra estable i sense solapaments: UNA malla de quadrícula (sense cap triangle superposat) amb la mateixa textura de terra que el cementiri i el jardí (mats.soil, color per vèrtex):
     // sendera i clariana de terra, i herba fosca sota els avets. Cobreix tota la zona (no queden forats).
-    { const x0 = -38; const x1 = 2; const z0 = -74; const z1 = -17.2; const cell = 0.6; const nx = Math.round((x1 - x0) / cell); const nz = Math.round((z1 - z0) / cell); const pos = []; const uv = []; const col = []; const idx = [];
+    { const x0 = -38; const x1 = -4.5; const z0 = -74; const z1 = -17.2; const cell = 0.6; const nx = Math.round((x1 - x0) / cell); const nz = Math.round((z1 - z0) / cell); const pos = []; const uv = []; const col = []; const idx = [];
       const DIRT = [0.84, 0.74, 0.6]; const GRASS = [0.36, 0.5, 0.28];
       for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * cell; const z = z0 + j * cell; const dp = Math.min(distToPath(x, z), Math.hypot(x - FC.x, z - FC.z) - FC.r * 0.72); const t = Math.max(0, Math.min(1, (dp - FP.halfW) / 1.3)); const gs = t * t * (3 - 2 * t); const f = 0.82 + 0.18 * Math.abs(Math.sin(x * 12.9898 + z * 78.233)); const edge = 0.7 + 0.3 * Math.min(1, Math.min(x - x0, x1 - x, z - z0, z1 - z) / 2);
         pos.push(x, 0.035, z); uv.push(x / 2, z / 2); col.push(...DIRT.map((d, q) => (d * (1 - gs) + GRASS[q] * gs) * f * edge)); }
@@ -332,14 +351,23 @@ export function buildGarden({ mats, parent, H }) {
     { const pine2 = (x, z) => { const h = 6 + fr() * 4; const t = (c) => jit(c, 0.16, fr); fb.add('bark', new THREE.CylinderGeometry(0.22, 0.32, h * 0.55, 6), x, h * 0.275, z, { tint: t(0x6a5a50) });
         for (let c = 0; c < 4; c++) { const f = c / 3; fb.add('pine', new THREE.ConeGeometry((1.8 - f * 1.2) * (h / 8.5), h * 0.34 * (1 - f * 0.25), 7), x + (fr() - 0.5) * 0.15, h * 0.3 + f * h * 0.5, z + (fr() - 0.5) * 0.15, { tint: t(0x6a7a72), rotY: fr() * 6 }); } };
       const GRN = [0x5a7a48, 0x4e6e3e, 0x66804c, 0x587040]; const gp = (a) => a[Math.floor(fr() * a.length)];
-      for (const q of pathSamples(2.6)) for (const sd of [-1, 1]) { const off = FP.wallOff + 3.4 + fr() * 6; const x = q.x + q.nx * sd * off + (fr() - 0.5) * 1.2; const z = q.z + q.nz * sd * off + (fr() - 0.5) * 1.2; if (distToPath(x, z) > FP.wallOff + 2.6 && Math.hypot(x - FC.x, z - FC.z) > FC.r + 3) pine2(x, z); }
-      for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2 + fr() * 0.3; const R = FC.r + 4.5 + fr() * 3; const x = FC.x + Math.cos(a) * R; const z = FC.z + Math.sin(a) * R; if (distToPath(x, z) > FP.wallOff + 1.5) pine2(x, z); }
+      for (const q of pathSamples(2.6)) for (const sd of [-1, 1]) { const off = FP.wallOff + 3.4 + fr() * 6; const x = q.x + q.nx * sd * off + (fr() - 0.5) * 1.2; const z = q.z + q.nz * sd * off + (fr() - 0.5) * 1.2; if (inEnclosure(x, z, 1.4) && distToPath(x, z) > FP.wallOff + 2.6 && Math.hypot(x - FC.x, z - FC.z) > FC.r + 3) pine2(x, z); }
+      for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2 + fr() * 0.3; const R = FC.r + 4.5 + fr() * 3; const x = FC.x + Math.cos(a) * R; const z = FC.z + Math.sin(a) * R; if (inEnclosure(x, z, 1.4) && distToPath(x, z) > FP.wallOff + 1.5) pine2(x, z); }
       for (const q of pathSamples(1.1)) for (const sd of [-1, 1]) { const u = FP.halfW + 0.2 + fr() * (FP.wallOff - FP.halfW + 1.8); const x = q.x + q.nx * sd * u; const z = q.z + q.nz * sd * u; const k = fr();
         if (k < 0.34) { for (let c = 0; c < 2; c++) fb.add('grass', new THREE.PlaneGeometry(0.8, 0.72), x, 0.36, z, { tint: jit(gp(GRN), 0.1, fr), rotY: c * Math.PI / 2 + fr() * 1.5 }); }
         else if (k < 0.5) { const s2 = 0.9 + fr() * 0.5; for (let c = 0; c < 3; c++) fb.add('leaves', new THREE.PlaneGeometry(s2, s2 * 0.8), x, s2 * 0.4, z, { tint: jit(0x3e5e34, 0.12, fr), rotY: c * Math.PI / 3 + fr() * 0.6 }); }
         else if (k < 0.58 && distToPath(x, z) > FP.halfW + 0.5) { const R2 = 0.4 + fr() * 0.35; fb.add('pine', new THREE.SphereGeometry(R2, 6, 5), x, R2 * 0.6, z, { tint: jit(gp(GRN), 0.12, fr), sy: 0.75 }); fb.add('pine', new THREE.SphereGeometry(R2 * 0.7, 6, 5), x + (fr() - 0.5) * 0.5, R2 * 0.45, z + (fr() - 0.5) * 0.5, { tint: jit(gp(GRN), 0.12, fr), sy: 0.8 }); }
         else if (k < 0.62) fb.add('stone', new THREE.DodecahedronGeometry(0.2 + fr() * 0.18, 0), x, 0.1, z, { tint: jit(0x70747c, 0.1, fr), sy: 0.65, rotY: fr() * 6 }); }
       for (let k = 0; k < 40; k++) { const a = fr() * Math.PI * 2; const R = 1 + fr() * (FC.r + 2); const x = FC.x + Math.cos(a) * R; const z = FC.z + Math.sin(a) * R; if (Math.hypot(x - FF.x, z - FF.z) < 1.3 || (R < FC.r - 0.6 && fr() < 0.55)) continue; fb.add('grass', new THREE.PlaneGeometry(0.7, 0.63), x, 0.32, z, { tint: jit(gp(GRN), 0.1, fr), rotY: fr() * 3 }); } }
+    // Fase Y: el tancat — mur contigu d'avets alts (el tronc i tres cons, 6 cares) que envolta el bosc; el seu collider (GAR-ENC-i) no deixa passar. Més enllà no hi ha terra de bosc.
+    for (const [x, z] of enclosurePoles()) { const h = 8 + fr() * 3.5; const t = (c) => jit(c, 0.16, fr);
+      fb.add('bark', new THREE.CylinderGeometry(0.24, 0.34, h * 0.5, 5), x, h * 0.25, z, { tint: t(0x5a4c44) });
+      for (let c = 0; c < 3; c++) { const f = c / 2; fb.add('pine', new THREE.ConeGeometry((2.1 - f * 1.2) * (h / 9), h * 0.4 * (1 - f * 0.2), 6), x + (fr() - 0.5) * 0.2, h * 0.28 + f * h * 0.42, z + (fr() - 0.5) * 0.2, { tint: t(0x5e6e66), rotY: fr() * 6 }); } }
+    // Fase Y: el niu de l'ou d'estruç (easter egg): un petit cercle de terra nua amb pedres, herba seca i l'ou gros, clar.
+    { const E = EASTER_EGG; fb.add('earth', new THREE.CircleGeometry(0.9, 10).rotateX(-Math.PI / 2), E.x, 0.045, E.z, { tint: 0x8a7a5e });
+      for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2 + fr() * 0.4; fb.add('stone', new THREE.DodecahedronGeometry(0.1 + fr() * 0.07, 0), E.x + Math.cos(a) * 0.62, 0.06, E.z + Math.sin(a) * 0.62, { tint: jit(0x70747c, 0.1, fr), sy: 0.7 }); }
+      for (let k = 0; k < 6; k++) { const a = fr() * Math.PI * 2; fb.add('grass', new THREE.PlaneGeometry(0.4, 0.3), E.x + Math.cos(a) * 0.35, 0.15, E.z + Math.sin(a) * 0.35, { tint: 0x8a7e52, rotY: fr() * 3 }); }
+      fb.add('plain', new THREE.SphereGeometry(0.2, 10, 8), E.x, 0.27, E.z, { tint: 0xeee4c8, sy: 1.3 }); }
     for (const t of pathTorches()) { fb.add('bark', new THREE.CylinderGeometry(0.045, 0.06, 1.7, 6), t.x, 0.85, t.z, { tint: 0x5a4838 }); fb.add('plainD', new THREE.CylinderGeometry(0.13, 0.07, 0.16, 7), t.x, 1.75, t.z, { tint: 0x3a3835 }); fb.add('plainD', new THREE.CylinderGeometry(0.1, 0.1, 0.03, 7), t.x, 1.83, t.z, { tint: 0x1a110c }); }   // Fase W: torxes del camí
     // foguera: anell de pedres, troncs creuats i brases (les flames són dinàmiques)
     for (let k = 0; k < 9; k++) { const a = (k / 9) * Math.PI * 2; fb.add('stone', new THREE.BoxGeometry(0.22, 0.16, 0.18), FF.x + Math.cos(a) * 0.62, 0.08, FF.z + Math.sin(a) * 0.62, { tint: jit(0x7a7d86, 0.1, fr), rotY: a }); }
@@ -461,8 +489,8 @@ export function buildGarden({ mats, parent, H }) {
     torchFlames.forEach((g, i) => { g.scale.set(1, 0.85 + 0.25 * Math.sin(tt * 9 + i * 2.3) * Math.sin(tt * 5.7 + i), 1); }); glowMat.opacity = glowTex ? 0.8 + 0.2 * Math.sin(tt * 8.3) * Math.sin(tt * 3.1) : 0.4; fireLight.intensity = on ? 2.4 * (0.8 + 0.4 * fk) : 0;
   };
   setPuzzle(null);
-  const flags = { chair: false, monk: false, ladder: false };
-  const setFinale = (s, fill = 0) => { fillLight.intensity = FINALE_LIGHT.intensity * fill; chair.visible = flags.chair = !!s.chair; monk.visible = flags.monk = !!s.monk; ladder.visible = flags.ladder = !!s.ladder; };
+  const flags = { chair: false, monk: false, ladder: false, lid: false };
+  const setFinale = (s, fill = 0) => { fillLight.intensity = FINALE_LIGHT.intensity * fill; chair.visible = flags.chair = !!s.chair; monk.visible = flags.monk = !!s.monk; ladder.visible = flags.ladder = !!s.ladder; flags.lid = !!s.lid; lidOpen.visible = flags.lid; lidClosed.visible = !flags.lid; };
   setFinale(flags);
 
   return {

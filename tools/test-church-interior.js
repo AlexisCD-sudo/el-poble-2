@@ -18,6 +18,7 @@
 import * as THREE from 'three';
 import * as LAYOUT from '../src/world/layout.js';
 import { buildVillage } from '../src/world/village.js';
+import { NAVE_WEST_WALL_ID, NAVE_WEST_WALL_PIECES, DOOR_CLOSED_COLLIDER } from '../src/world/belfryData.js';
 import { buildColliders, movePlayer, createMoveResult, isPositionFree } from '../src/player/collisions.js';
 
 const { BUILDINGS, DOORS, PLAYER } = LAYOUT;
@@ -28,7 +29,9 @@ const IT = nave.visual.interior.footprint;           // interior lliure
 const D1 = DOORS.find((d) => d.id === 'D1');
 // Només l'ESTRUCTURA (parets, façana, pas de D1): els mobles i la porta secreta es proven a tools/test-puzzle.js.
 const colliders = buildColliders({ BUILDINGS: LAYOUT.BUILDINGS, WALLS: LAYOUT.WALLS, PROPS: LAYOUT.PROPS });
-const churchRects = nave.collision.map((c) => ({ ...c })); // CH-N-W, E, B, FW, FE
+// Fase F (campanar adossat): el joc substitueix la paret oest CH-N-W per CH-N-W-A i CH-N-W-B (hi ha el pas de la porta del campanar, z −11,3 → −10,3)
+// i, mentre la porta és tancada, hi posa la llosa BEL-DOOR (createBelfry; vegeu test-fase-f.js B1). Aquesta és la col·lisió real de l'estructura de la nau.
+const churchRects = nave.collision.filter((c) => c.id !== NAVE_WEST_WALL_ID).map((c) => ({ ...c })).concat(NAVE_WEST_WALL_PIECES.map((c) => ({ id: c.id, ...c.spec })), [{ id: DOOR_CLOSED_COLLIDER.id, ...DOOR_CLOSED_COLLIDER.spec }]); // CH-N-W-A/B, E, B, FW, FE, BEL-DOOR
 
 // ---------------------------------------------------------------- harness
 let passed = 0;
@@ -147,7 +150,8 @@ test('6. Des del centre (z = −15): les parets E/W són a x = ±3 i la del fons
 });
 test('7. La façana interior tanca a banda i banda de la porta (x = ∓2 → z = −9,6) i s\'obre cap a fora en x = 0', () => {
   // Sense les fulles mòbils (es proven a test-doors.js), la façana interior és a z = −9,6 a banda i banda del pas.
-  for (const x of [-3, -2.6, -2, -1.5, 1.5, 2, 2.6, 3]) near(cast(x, 1.0, -15, 0, 0, 1, 20).point.z, IT.zMax, 1e-3, `x=${x}`);
+  // Fase F: x = −3 és exactament el pla de la paret oest, on ara hi ha la vora del pas del campanar (raig de rasant); es prova a −2,99 (3 segueix igual: la paret est no té pas).
+  for (const x of [-2.99, -2.6, -2, -1.5, 1.5, 2, 2.6, 3]) near(cast(x, 1.0, -15, 0, 0, 1, 20).point.z, IT.zMax, 1e-3, `x=${x}`);
   const out = cast(0, 1.0, -15, 0, 0, 1, 5.7); // fins a z = −9,3 (just dins la porta)
   expect(!out, `per x = 0 no hi ha d'haver res fins a la porta; ${nameOf(out)}`);
 });
@@ -175,8 +179,9 @@ test('9. Tres finestres a cada paret lateral: forats reals (el raig a y = 3 les 
 // ============================================================ 4. coherència
 console.log('\n4. El que es veu coincideix amb el que col·lisiona');
 // Impacte analític d'un raig horitzontal contra els rectangles de col·lisió de l'església.
+let lastHitId = null;
 function analyticHit(ox, oz, dx, dz, maxT) {
-  let best = Infinity;
+  let best = Infinity; lastHitId = null;
   for (const r of churchRects) {
     let t0 = 0; let t1 = maxT;
     for (const [o, d, lo, hi] of [[ox, dx, r.xMin, r.xMax], [oz, dz, r.zMin, r.zMax]]) {
@@ -185,7 +190,7 @@ function analyticHit(ox, oz, dx, dz, maxT) {
       if (a > b) [a, b] = [b, a];
       t0 = Math.max(t0, a); t1 = Math.min(t1, b);
     }
-    if (t0 <= t1 && t0 > 1e-9 && t0 < best) best = t0;
+    if (t0 <= t1 && t0 > 1e-9 && t0 < best) { best = t0; lastHitId = r.id; }
   }
   return best;
 }
@@ -203,7 +208,10 @@ test('10. 4.000 raigs aleatoris des de dins (y ≤ 1,7): el primer impacte visib
     const maxT = Math.min(40, tPlane);
     const expected = analyticHit(x, z, dx, dz, maxT);
     const got = cast(x, y, z, dx, 0, dz, maxT);
-    if (expected < Infinity) {
+    if (expected < Infinity && lastHitId === 'BEL-DOOR') {
+      // Porta del campanar tancada: la fulla és un mesh dinàmic (exclòs, com les de D1; es prova a test-fase-f.js). El visual mai no pot ser ABANS de la llosa.
+      hitsWall++; if (got && got.distance < expected - 0.003) problems.push(`#${i} (${fmt(x)},${y},${fmt(z)}) dir ${fmt(a)}: davant la porta del campanar es veu ${nameOf(got)}`);
+    } else if (expected < Infinity) {
       hitsWall++;
       // Les fulles de la porta (visuals, 12 cm) i el seu bastiment poden aparèixer una mica abans de la façana interior.
       const doorLeaf = got && got.object.parent && got.object.parent.name === 'D1';

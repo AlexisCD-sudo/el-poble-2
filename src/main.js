@@ -14,10 +14,10 @@ import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (po
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
 import { installResponsiveUI } from './ui/responsiveUI.js';
 import { createTouchControls, isTouchDevice, TOUCH } from './input/touchControls.js';
-import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { createFinale } from './player/finale.js'; import { createGardenPuzzle } from './player/gardenPuzzle.js'; import { createWhispers } from './audio/whispers.js'; import { createChamberUI } from './ui/chamberUI.js'; import { SCARE_AUDIO } from './world/gardenData.js'; import { createFinaleDirector, ladderTarget } from './player/finaleDirector.js'; import { gardenColliders, WELL_HOLE, FINALE_FILES } from './world/gardenData.js'; import { createSwing, createGardenAmbience } from './audio/gardenAmbience.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
+import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { createFinale } from './player/finale.js'; import { createGardenPuzzle } from './player/gardenPuzzle.js'; import { createWhispers } from './audio/whispers.js'; import { createChamberUI } from './ui/chamberUI.js'; import { SCARE_AUDIO } from './world/gardenData.js'; import { createFinaleDirector, ladderTarget } from './player/finaleDirector.js'; import { gardenColliders, WELL_HOLE, MANHOLE_HOLE, FINALE_FILES } from './world/gardenData.js'; import { createSwing, createGardenAmbience } from './audio/gardenAmbience.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
 import { BELFRY, belfryLightPlan } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
-import { createNoteView, createReadView } from './ui/noteView.js'; import { createSewerMapNote } from './ui/sewerMapNote.js'; import { createGamepad } from './input/gamepad.js'; import { withNarrativeOverrides } from './world/narrativeOverrides.js';
+import { computeRenderSize } from './render/viewport.js'; import { createNoteView, createReadView } from './ui/noteView.js'; import { createSewerMapNote } from './ui/sewerMapNote.js'; import { createGamepad } from './input/gamepad.js'; import { withNarrativeOverrides } from './world/narrativeOverrides.js';
 import { createCryptSounds } from './audio/cryptSounds.js';
 import { createAudioEngine } from './audio/audioEngine.js';
 import { createAudioSystem } from './audio/audioSystem.js';
@@ -48,12 +48,18 @@ const PLAYER_RADIUS = 0.35;    // Radi de col·lisió del jugador (cercle en el 
 // antialias desactivat: va millor en targetes gràfiques antigues
 // i encaixa amb l'estil pixel-art.
 const renderer = new THREE.WebGLRenderer({ antialias: false });
-renderer.setSize(window.innerWidth, window.innerHeight);
+// Fase Y: la resolució interna té un límit de píxels (pantalles grans/4K) i el canvas s'estira per CSS fins a omplir la finestra (render/viewport.js).
+function applyRenderSize() {
+  const r = computeRenderSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(r.width, r.height, false);
+  renderer.domElement.style.cssText = 'display:block;width:100vw;height:100vh;width:100dvw;height:100dvh;';
+}
+applyRenderSize();
 // Limitem la densitat de píxels a 1 per no sobrecarregar la GPU.
 renderer.setPixelRatio(1);
 
 // Treiem els marges de la pàgina i afegim el canvas.
-document.body.style.margin = '0';
+document.body.style.margin = '0'; document.body.style.overflow = 'hidden';
 document.body.style.overflow = 'hidden';
 document.body.style.background = '#000';
 document.body.appendChild(renderer.domElement);   // Fase K: vinyeta CSS lleu (només amb la direcció nova)
@@ -390,7 +396,7 @@ window.addEventListener('pagehide', () => sky.dispose());
 // MeshLambertMaterial és més lleuger que MeshStandardMaterial:
 // ideal per a la teva AMD Radeon HD 6770M.
 const ground = new THREE.Mesh(
-  createGroundGeometry(200, [CRYPT.shaft.hole, BELFRY.tower.interior, WELL_HOLE]), // Fase D.3: terra 200×200 amb el forat de l'escala de la cripta; Fase R: i el de l'interior del campanar (baixada a les clavegueres)
+  createGroundGeometry(200, [CRYPT.shaft.hole, BELFRY.tower.interior, WELL_HOLE, MANHOLE_HOLE]), // Fase Y: i el de la tapa de claveguera. Fase D.3: terra 200×200 amb el forat de l'escala de la cripta; Fase R: i el de l'interior del campanar (baixada a les clavegueres)
   new THREE.MeshLambertMaterial({ color: 0x2b2f38 })
 );
 ground.rotation.x = -Math.PI / 2; // El plànol és vertical per defecte; el posem horitzontal
@@ -452,7 +458,7 @@ const gameplay = createGameplay({ KEYS, SECRET_DOOR, churchDoor, houseDoors, occ
 const cryptVisual = village.crypt;            // geometria i animacions de la cripta (grup propi, fora del poble)
 const audioEngine = createAudioEngine({ storage: (() => { try { return window.localStorage; } catch (e) { return null; } })() });   // Fase G: un sol context d'àudio
 const samples = createSamples(audioEngine); const fsamples = createSamples(audioEngine, { files: FINALE_FILES }); const whispers = createWhispers(); const cryptSounds = createCryptSounds(audioEngine, { override: (n) => n === 'stone' && samples.play('portaMausoleu') });   // Fase P: sons en fitxer
-const noteView = createNoteView(CRYPT); const readView = createReadView(); const sewerMap = createSewerMapNote(readView);   // Fase I: lectura dels documents del món
+const _bodyBefore = new Set(document.body.children); const noteView = createNoteView(CRYPT); const readView = createReadView(); const sewerMap = createSewerMapNote(readView);   for (const c of document.body.children) if (!_bodyBefore.has(c)) c.classList.add('fv-hud');   // Fase Y: les notes/documents s'encongeixen al mòbil (responsiveUI.js)   // Fase I: lectura dels documents del món
 // Fase D.4: sota terra la llum ambiental passa a un to CÀLID (el de les espelmes) i una mica més alta; a la superfície no canvia res.
 const baseHemiSky = hemiLight.color.clone(); const baseHemiGround = hemiLight.groundColor.clone();
 const deepHemiSky = new THREE.Color(CRYPT.ambient.hemiSkyDeep); const deepHemiGround = new THREE.Color(CRYPT.ambient.hemiGroundDeep);
@@ -678,7 +684,7 @@ const overlay = createTitleScreen(document.body, {   // Fase K: Nova partida / C
 
 // Indicador de la porta (només visible a prop de la porta de l'església, amb el ratolí capturat).
 // pointer-events: none → no intercepta clics ni afecta el pointer lock.
-const doorHint = document.createElement('div'); // indicació de la tecla E (només amb un objecte interactuable davant)
+const doorHint = document.createElement('div'); doorHint.className = 'fv-hud'; // indicació de la tecla E (només amb un objecte interactuable davant)
 doorHint.style.cssText = `
   position: fixed; left: 50%; bottom: 12%; transform: translateX(-50%);
   padding: 6px 14px; display: none; pointer-events: none; user-select: none;
@@ -687,7 +693,7 @@ doorHint.style.cssText = `
 `;
 document.body.appendChild(doorHint);
 // Missatges (examinar la porta, recollir una clau...) i inventari mínim. Tots amb pointer-events: none.
-const messageBox = document.createElement('div');
+const messageBox = document.createElement('div'); messageBox.className = 'fv-hud';
 messageBox.style.cssText = `
   position: fixed; left: 50%; bottom: 20%; transform: translateX(-50%); max-width: min(78%, 900px);
   padding: 10px 18px; display: none; pointer-events: none; user-select: none; text-align: center;
@@ -695,7 +701,7 @@ messageBox.style.cssText = `
   font-family: ${FONT_PIXEL}; font-synthesis: none; font-size: ${PIXEL_GRID}px; line-height: 1.25; letter-spacing: 0.02em;
 `;
 document.body.appendChild(messageBox);
-const inventoryBox = document.createElement('div');
+const inventoryBox = document.createElement('div'); inventoryBox.className = 'fv-hud';
 inventoryBox.style.cssText = `
   position: fixed; left: 16px; top: 16px; padding: 8px 12px; display: none; pointer-events: none; user-select: none;
   background: rgba(5, 5, 7, 0.72); color: ${COLORS.bone}; border-radius: 0; border-left: 3px solid ${COLORS.boneDim};
@@ -987,7 +993,7 @@ window.__forgottenVillage = { audio, pause, documents, mausoleum, belfry, slab, 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  applyRenderSize();
 });
 
 // -----------------------------------------------------

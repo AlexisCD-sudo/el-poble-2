@@ -101,7 +101,7 @@ export function createTouchControls({ doc, win, key, look, pointerDown, pointerM
     for (const d of buttonsFor(m)) {
       const b = doc.createElement('button'); b.className = 'fv-t-btn' + (d.pos === 'act' ? ' fv-t-act' : d.pos === 'act2' ? ' fv-t-act2' : ''); b.setAttribute('aria-label', d.label);
       if (/^\d$/.test(d.label)) { const c = doc.createElement('canvas'); const s = 4; c.width = digitsWidth(d.label, s); c.height = 5 * s; drawDigits(c.getContext('2d'), d.label, 0, 0, s, '#e4e1d8'); b.appendChild(c); }
-      else b.textContent = d.label === '<' ? '◄' : d.label === '>' ? '►' : d.label;
+      else b.textContent = d.label;   // només ASCII: la font de la interfície no té ◄ ni ►
       const down = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); key(d.code, true); };
       const up = (e) => { e.preventDefault(); e.stopPropagation(); b.classList.remove('down'); key(d.code, false); };
       b.addEventListener('touchstart', down, { passive: false }); b.addEventListener('touchend', up, { passive: false }); b.addEventListener('touchcancel', up, { passive: false });

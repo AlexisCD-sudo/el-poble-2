@@ -6,7 +6,7 @@
 //   · La SALA FINAL de les clavegueres (S-BUIDA, x −57…−47,4, z −23…−13, terra a y −5) rep, quan s'acaba la seqüència, una ESCALA de ferro a la
 //     paret oest. Dalt de tot hi ha un forat fosc al sostre (y −2,2).
 //   · El JARDÍ POSTERIOR de la casa de l'esquerra (HA: x −12…−7, z −9…−3; la porta mira a l'est, cap a l'església, així que el darrere és a l'OEST):
-//     un clos tancat de 14 × 8,6 m amb un POU de pedra (la sortida de l'escala), dos arbres morts, un gronxador vell i vegetació salvatge.
+//     un clos tancat de 14 × 8,6 m amb un POU de pedra (només el puzle de la galleda), una TAPA DE CLAVEGUERA al racó sud-est (la sortida de l'escala, Fase Y), dos arbres morts, un gronxador vell i vegetació salvatge.
 //   · El jardí NO té cap entrada pel poble: només s'hi arriba pel pou (el mur sud continua M-W3 de layout.js, que no es toca).
 // Sense xifres «0» als textos (la font del joc no té zero).
 // =====================================================================
@@ -32,9 +32,18 @@ export const GARDEN = {
 export const WELL = {
   id: 'GAR-WELL', x: -19.5, z: -7.6,
   rInner: 0.85, rOuter: 1.25, rimY: 0.95, shaftBottom: -4.7,   // el pas intern baixa fins a y −4,7
-  ladderSide: { dx: 0, dz: 1 },                                  // l'escala és a la paret sud del pou (+z)
-  exit: { x: -19.5, z: -5.55, yaw: Math.PI / 2, pitch: 0.05 },   // el jugador surt just al sud del pou, mirant cap a l'oest (cap al gronxador, a ~3,3 m)
+  ladderSide: { dx: 0, dz: 1 },                                  // l'escala interior del pou és a la paret sud (+z); el pou és NOMÉS del puzle de la galleda i la clau
 };
+
+// --- Fase Y: la TAPA DE CLAVEGUERA (sortida de l'escala de les clavegueres) ---
+// Al racó sud-est del jardí (x −13,2, z −4,5): el més lluny possible del gronxador (≈ 9,6 m) i del pou, i fora del camí del bosc. Una tapa de ferro rodona
+// tanca un pas estret amb escala de ferro a la paret sud. Abans la pujada sortia pel pou; ara el pou queda només per al puzle (aigua a dins, galleda, clau).
+export const MANHOLE = {
+  id: 'GAR-MANHOLE', x: -13.2, z: -4.5, rInner: 0.55, rOuter: 0.75, shaftBottom: -4.7, lidR: 0.55,
+  lidOpen: { x: -14.65, z: -4.15 },                               // on queda la tapa un cop oberta (a terra, al costat del forat)
+  exit: { x: -13.2, z: -5.95, yaw: Math.PI / 2, pitch: 0.05 },   // el jugador surt just al nord de la tapa, mirant cap a l'oest (cap al jardí)
+};
+export const MANHOLE_HOLE = { xMin: MANHOLE.x - 0.5, xMax: MANHOLE.x + 0.5, zMin: MANHOLE.z - 0.5, zMax: MANHOLE.z + 0.5 };   // forat del pla del terra (dins l'anell, r 0,55)
 
 
 // =====================================================================
@@ -105,6 +114,19 @@ export const FOREST_PATH = {
   clearing: { x: -18.3, z: -49.5, r: 6.5 }, fire: { x: -18.3, z: -50.2 }, entranceDeg: 26,     // clariana circular; la foguera és una mica més al fons
   trigger: 3.2, lightRange: 15,
 };
+// --- Fase Y: el TANCAT del bosc (mur d'arbres units que no deixen passar) i l'easter egg de l'ou d'estruç ---
+// Rectangle que envolta el camí, la clariana i els avets més llunyans. El costat sud es tanca contra la paret nord de la cambra (el pas entre l'arbre i el mur és de 0).
+// L'est (x −6) queda a 2 m de l'església (x −4). Tot el que hi ha dins té el terra de bosc (Forest-floor); fora, el jugador no pot arribar.
+export const FOREST_ENCLOSURE = { xMin: -36, xMax: -6, zMin: -70, zMax: -17.6, spacing: 1.4, treeR: 0.75, chamberGap: { xMin: -20.7, xMax: -14.1 } };
+export function enclosurePoles() {
+  const E = FOREST_ENCLOSURE; const out = [];
+  const line = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0); const n = Math.max(1, Math.ceil(len / E.spacing)); for (let k = 0; k <= n; k++) { const t = k / n; out.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]); } };
+  line(E.xMin, E.zMax, E.chamberGap.xMin, E.zMax); line(E.chamberGap.xMax, E.zMax, E.xMax, E.zMax);
+  line(E.xMin, E.zMax, E.xMin, E.zMin); line(E.xMin, E.zMin, E.xMax, E.zMin); line(E.xMax, E.zMin, E.xMax, E.zMax);
+  return out.filter(([x, z], i) => !out.slice(0, i).some(([a, b]) => Math.hypot(a - x, b - z) < 0.3));
+}
+export const inEnclosure = (x, z, m = 0) => x > FOREST_ENCLOSURE.xMin + m && x < FOREST_ENCLOSURE.xMax - m && z > FOREST_ENCLOSURE.zMin + m && z < FOREST_ENCLOSURE.zMax - m;
+export const EASTER_EGG = { id: 'GAR-EGG', x: -31.5, z: -63.5, range: 1.9, prompt: 'E - examinar l\'ou', title: 'Ou d\'estruç', text: 'Ou d\'estruç. Si has arribat fins aquí, és que en saps un ou!' };
 export const END_TEXT = {
   lines: ['El foc cruix a la nit i et deixa escalfar les mans.', 'Darrere teu el poble s\'esvaeix a la boira, i amb ell la cadira, el monjo i la porta de les rodes. Algú va deixar aquest foc encès perquè arribessis.'],
   title: 'Fi de la primera part', sub: 'Continuarà...', close: 'E - tornar a la clariana',
@@ -184,6 +206,7 @@ export function gardenColliders(make) {
   for (const w of GARDEN.walls) add(w.id, { type: 'rect', xMin: w.xMin, xMax: w.xMax, zMin: w.zMin, zMax: w.zMax });
   add(GARDEN_CRATE.id, { type: 'rect', xMin: GARDEN_CRATE.xMin, xMax: GARDEN_CRATE.xMax, zMin: GARDEN_CRATE.zMin, zMax: GARDEN_CRATE.zMax });
   add(WELL.id, { type: 'circle', cx: WELL.x, cz: WELL.z, radius: WELL.rOuter });
+  add(MANHOLE.id, { type: 'circle', cx: MANHOLE.x, cz: MANHOLE.z, radius: MANHOLE.rOuter });   // Fase Y: la tapa de claveguera (no s'hi camina a sobre)
   for (const [i, t] of pathTorches().entries()) add(`GAR-TORCH-${i}`, { type: 'circle', cx: t.x, cz: t.z, radius: 0.2 });   // Fase W: torxes del camí
   for (const t of GARDEN_TREES) add(t.id, { type: 'circle', cx: t.visual.center.x, cz: t.visual.center.z, radius: t.visual.trunkRadius + 0.14 });
   const C = CHAMBER;
@@ -194,6 +217,8 @@ export function gardenColliders(make) {
   add(C.sacks.id, { type: 'circle', cx: C.sacks.x, cz: C.sacks.z, radius: C.sacks.r });
   add('GAR-DOOR2', { type: 'rect', xMin: C.door2.xMin, xMax: C.door2.xMax, zMin: C.door2.zMin, zMax: C.door2.zMax });   // Fase V: la 2a porta secreta (s'apaga quan ha baixat)
   pathPoles().forEach(([x, z], i) => add(`GAR-PATH-${i}`, { type: 'circle', cx: x, cz: z, radius: FOREST_PATH.poleR }));   // troncs a banda i banda del camí i al voltant de la clariana
+  enclosurePoles().forEach(([x, z], i) => add(`GAR-ENC-${i}`, { type: 'circle', cx: x, cz: z, radius: FOREST_ENCLOSURE.treeR }));   // Fase Y: el mur d'arbres del tancat
+  add(EASTER_EGG.id, { type: 'circle', cx: EASTER_EGG.x, cz: EASTER_EGG.z, radius: 0.3 });
   add('GAR-FIRE', { type: 'circle', cx: FOREST_PATH.fire.x, cz: FOREST_PATH.fire.z, radius: 0.75 });
   const S = SWING;
   [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sz], i) => add(`${S.id}-L${i}`, { type: 'circle', cx: S.x + sx * (S.halfW + 0.1), cz: S.z + sz * 0.6, radius: 0.16 }));

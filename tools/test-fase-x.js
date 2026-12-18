@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import { createCryptSounds } from '../src/audio/cryptSounds.js';
 import { SAMPLE_FILES } from '../src/audio/samples.js';
 import { joyDirs, createTouchCore, buttonsFor, isTouchDevice, TOUCH } from '../src/input/touchControls.js';
-import { RESPONSIVE_CSS, BREAKPOINTS } from '../src/ui/responsiveUI.js';
+import { RESPONSIVE_CSS, BREAKPOINTS, UI_MIN_PX } from '../src/ui/responsiveUI.js';
 let passed = 0; let failed = 0;
 function test(n, f) { try { f(); passed++; console.log(`  ✓ ${n}`); } catch (e) { failed++; console.log(`  ✗ ${n}\n      ${e.message}`); } }
 const expect = (c, m) => { if (!c) throw new Error(m); };
@@ -50,11 +50,11 @@ test('detecció tàctil: només si el dispositiu té punter gruixut i cap de fi'
   const win = (c, f) => ({ matchMedia: (q) => ({ matches: q.includes('coarse') ? c : f }) });
   expect(isTouchDevice(win(true, false)) && !isTouchDevice(win(true, true)) && !isTouchDevice(win(false, true)) && !isTouchDevice(null), 'detecció');
 });
-test('interfície adaptable: media queries, pantalla completa en mòbil, zoom en pantalles grans i cap mida de lletra < 22 px', () => {
-  const css = RESPONSIVE_CSS; expect(/max-width: 760px/.test(css) && /max-height: 520px/.test(css) && /zoom: 1\.35/.test(css) && /zoom: 1\.9/.test(css) && /pointer: coarse/.test(css) && /100dvh/.test(css) && /safe-area/.test(css), 'css');
-  for (const m of css.matchAll(/font-size:\s*(\d+)px/g)) expect(Number(m[1]) >= 22, 'font petita ' + m[0]); expect(BREAKPOINTS.narrow === 760, 'bp');
+test('interfície adaptable (Fase Y: menú minimalista i més petit, textos més petits al mòbil): media queries, pantalla completa en mòbil i cap mida de lletra < UI_MIN_PX', () => {
+  const css = RESPONSIVE_CSS; expect(/max-width: 760px/.test(css) && /max-height: 520px/.test(css) && /\.fv-hud \{ zoom: 0\.7; \}/.test(css) && !/zoom: 1\.35/.test(css) && /pointer: coarse/.test(css) && /100dvh/.test(css) && /safe-area/.test(css), 'css');
+  for (const m of css.matchAll(/font-size:\s*(\d+)px/g)) expect(Number(m[1]) >= UI_MIN_PX && UI_MIN_PX >= 13, 'font petita ' + m[0]); expect(BREAKPOINTS.narrow === 760, 'bp');   // Fase Y: l'usuari demana un menú i uns textos de mòbil més petits (el mínim de 22 px de la Fase K ja no s'aplica a aquesta fulla)
 });
-test('index.html té viewport per a mòbil; touchControls i responsiveUI sense lletra que no sigui la del joc ni mides < 22 px', () => {
+test('index.html té viewport per a mòbil; touchControls i responsiveUI sense lletra que no sigui la del joc (touchControls ≥ 22 px)', () => {
   expect(/name="viewport"/.test(read('../index.html')), 'viewport'); const t = read('../src/input/touchControls.js'); expect(/FONT_PIXEL/.test(t) && !/serif|monospace|bold|italic/.test(t.replace(/FONT_PIXEL/g, '')), 'font');
   for (const m of t.matchAll(/font-size:\s*(\d+)px/g)) expect(Number(m[1]) >= 22, 'font petita');
 });

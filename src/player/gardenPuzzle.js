@@ -12,7 +12,7 @@
 // =====================================================================
 import { DOOR_INTERACTION } from './interactions.js';
 import { createChamberPuzzle, validateChamberState } from './chamberPuzzle.js';   // Fase V: segon puzle (dins la cambra)
-import { CHAMBER, PUZZLE, PUZZLE_TEXT, WELL } from '../world/gardenData.js';
+import { CHAMBER, PUZZLE, PUZZLE_TEXT, WELL, EASTER_EGG } from '../world/gardenData.js';
 
 export const BUCKET_STATES = ['ground', 'carried', 'tied'];
 export const defaultState = () => ({ bucket: 'ground', fished: false, key: false, door: false });
@@ -82,6 +82,8 @@ export function createGardenPuzzle({ sfx = null, sounds = null, colliders = [], 
   // 5. diari de la cambra
   add({ id: 'GAR-DIARY', x: CHAMBER.diary.x, z: CHAMBER.diary.z, range: 1.8, facing: 0.35, spatial: sp(1.8), enabled: () => st.door && !doorAnim && cham.opened && !cham.uiOpen, prompt: () => 'E - llegir el diari', use() { say(PUZZLE_TEXT.diary, 20); return null; } });
   targets.push(...cham.targets);
+  // Fase Y: easter egg del bosc (l'ou d'estruç, lluny del camí); no té estat ni es desa
+  add({ id: EASTER_EGG.id, x: EASTER_EGG.x, z: EASTER_EGG.z, range: EASTER_EGG.range, facing: 0.35, spatial: sp(EASTER_EGG.range), prompt: () => EASTER_EGG.prompt, use() { say(EASTER_EGG.text, 8); return null; } });
 
   const api = {
     targets, cham,

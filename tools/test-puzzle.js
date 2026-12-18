@@ -443,7 +443,7 @@ test('Calaix, tapa de l\'arca i claus: el calaix surt 0,35 m, la tapa gira ≤ 9
   expect(dr.userData.dynamic && lid.userData.dynamic, 'dinàmics');
   village.puzzle.setContainerProgress('A-DRS', 1); village.puzzle.setContainerProgress('B-CHS', 1);
   near(dr.position.z, 0.35, 1e-9, 'recorregut del calaix');
-  near(lid.rotation.z, -(95 * Math.PI) / 180, 1e-9, 'obertura de la tapa');
+  near(lid.rotation.z, -(90 * Math.PI) / 180, 1e-9, 'obertura de la tapa (Fase H: 90°, abans 95°; la frontissa era dins la paret; el límit de la prova continua sent ≤ 95°)');
   scene.updateMatrixWorld(true);
   expect(box3(lid).max.x <= 11.6 + 0.2, 'la tapa oberta no entra gaire a la paret');
   for (const k of KEYS) {
@@ -457,9 +457,11 @@ test('Calaix, tapa de l\'arca i claus: el calaix surt 0,35 m, la tapa gira ≤ 9
   }
   village.puzzle.setContainerProgress('A-DRS', 0); village.puzzle.setContainerProgress('B-CHS', 0);
 });
-test('Els mobles dinàmics i les claus no afegeixen col·lisions ni elements fora del que es lliura (només els grups amb matriu viva: calaix, tapa, fulles de D1, fulles de D2–D4, batents de la porta secreta i, des de la D.4, la fulla i el cadenat de la reixa del cementiri)', () => {
+test('Els mobles dinàmics i les claus no afegeixen col·lisions ni elements fora del que es lliura (només els grups amb matriu viva: calaix, tapa, fulles de D1, fulles de D2–D4, batents de la porta secreta, la fulla i el cadenat de la reixa del cementiri, els armarets de casa i l\'armari amb l\'espelma)', () => {
   const dyn = []; village.root.traverse((o) => { if (o.userData.dynamic) dyn.push(o.name); });
-  expect(dyn.sort().join() === 'A-DRS-drawer,B-CHS-lid,CemeteryGateLeaf,CemeteryGateLock,D1-leaf-E,D1-leaf-W,D2-leaf,D3-leaf,D4-leaf,SD-leaf-E,SD-leaf-W', dyn.join());
+  // Fases P/Q: fulles dels 5 armarets de casa (CabinetLeaf-*), fulles de l'armari del susto (WardrobeLeafE/W) i, de l'espelma de l'armari, flama, halo i taca de llum (3 objectes dinàmics sense nom).
+  const EXPECTED = ['', '', '', 'A-DRS-drawer', 'B-CHS-lid', 'CabinetLeaf-A-CAB-L', 'CabinetLeaf-A-CAB-R', 'CabinetLeaf-B-CAB-L', 'CabinetLeaf-B-CAB-R', 'CabinetLeaf-C-CAB1-L', 'CabinetLeaf-C-CAB1-R', 'CabinetLeaf-C-CAB2-L', 'CabinetLeaf-C-CAB2-R', 'CemeteryGateLeaf', 'CemeteryGateLock', 'D1-leaf-E', 'D1-leaf-W', 'D2-leaf', 'D3-leaf', 'D4-leaf', 'SD-leaf-E', 'SD-leaf-W', 'WardrobeLeafE', 'WardrobeLeafW'];
+  expect(dyn.sort().join() === EXPECTED.join(), dyn.join());
 });
 test('Portes de casa (Fase C): D2, D3 i D4 tenen fulla mòbil pròpia; D4 ja no té esglaons (llindar a ras de terra)', () => {
   for (const id of ['D2', 'D3', 'D4']) expect(village.doors[id] && typeof village.doors[id].setAngle === 'function', `${id} sense fulla`);

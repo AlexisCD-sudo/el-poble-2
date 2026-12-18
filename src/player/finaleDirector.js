@@ -9,7 +9,7 @@
 // Si QUALSEVOL cosa llança una excepció, s'allibera el control (finale.abort) i la màscara es retira: el jugador mai no queda encallat.
 // =====================================================================
 import { DOOR_INTERACTION } from './interactions.js';
-import { FINALE, FINALE_TEXT, FINALE_AUDIO, WELL, SWING, inGarden } from '../world/gardenData.js';
+import { FINALE, FINALE_TEXT, FINALE_AUDIO, MANHOLE, SWING, inGarden } from '../world/gardenData.js';
 
 export function ladderTarget(finale, getPose) {
   const sc = Math.cos((DOOR_INTERACTION.coneDeg / 2) * Math.PI / 180); const I = FINALE.interact;
@@ -81,7 +81,7 @@ export function createFinaleDirector(deps) {
       try { frame(dt); }
       catch (e) {
         lastErr = e; const was = finale.phase; finale.abort(); neutral();
-        try { if (was === 'climb') force({ x: WELL.exit.x, z: WELL.exit.z, eyeY: 1.7, feetY: 0, yaw: WELL.exit.yaw, pitch: WELL.exit.pitch, level: 0 }); } catch (e2) { /* res més a fer */ }
+        try { if (was === 'climb') force({ x: MANHOLE.exit.x, z: MANHOLE.exit.z, eyeY: 1.7, feetY: 0, yaw: MANHOLE.exit.yaw, pitch: MANHOLE.exit.pitch, level: 0 }); } catch (e2) { /* res més a fer */ }
         if (typeof console !== 'undefined') console.error('Fase T (seqüència final):', e);
       }
     },

@@ -20,7 +20,7 @@ import { formatSavedAt, captureState, canSave, validateSave, applyState, SAVE_VE
 import { createDocuments, documentDefs, DOCUMENT_IDS } from '../src/player/documents.js';
 import { buildMapData, createMapProgress, buildMapModel, zoneAccessible } from '../src/world/mapData.js';
 import zlib from 'node:zlib';
-import { FONT_FACES, fontFaceCSS, numeral } from '../src/ui/theme.js';
+import { FONT_FACES, fontFaceCSS, numeral, FONT_TITLE, FONT_FAMILY, TITLE_FAMILY, PIXEL_GRID, TEXT_MIN } from '../src/ui/theme.js';
 import { GAME_TITLE, CONTROLS, titleScale } from '../src/ui/titleScreen.js';
 import { TITLE_IMAGE, FONT_PIXEL } from '../src/ui/theme.js';
 import { TABS } from '../src/ui/pauseMenu.js';
@@ -340,7 +340,7 @@ test('H3. El cartell no té obstacle propi i la resta de col·lisions dels murs 
 });
 
 // =====================================================================
-SECTION('I. Títol «El Poble» i tipografia ÚNICA (D.6: Pixel Monastery Script)');
+SECTION('I. Títol «El Poble» i tipografia (Fase K: Pixelify Sans a la interfície + Anton només a la portada; D.6 queda per a worldText.js)');
 // =====================================================================
 const FONT_DIR = new URL('../src/assets/fonts/', import.meta.url);
 const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').split('\n').filter((l) => !/^\s*\/\//.test(l)).map((l) => { const i = l.search(/\s\/\/\s/); return i < 0 ? l : l.slice(0, i); }).join('\n');   // codi sense comentaris
@@ -348,74 +348,88 @@ const walkDir = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e
 const SRC_FILES = walkDir(new URL('../src/', import.meta.url)).filter((u) => u.pathname.endsWith('.js'));
 const CODE = (rel) => strip(read(`../src/${rel}`));
 const UI_FILES = ['main.js', 'ui/theme.js', 'ui/titleScreen.js', 'ui/pauseMenu.js', 'ui/mapView.js', 'ui/noteView.js'];
-// Constants de mida dels mòduls, substituïdes pel seu valor per poder llegir les mides finals del CSS.
-const resolveSizes = (s) => s.replace(/\$\{(PIXEL_GRID|BIG)\}/g, '30').replace(/\$\{(TEXT_MIN|SMALL)\}/g, '24');
+// Constants de mida dels mòduls (i expressions simples com ${SMALL + 2}), substituïdes pel seu valor real per poder llegir les mides finals del CSS.
+const SZ = { PIXEL_GRID, BIG: PIXEL_GRID, TEXT_MIN, SMALL: TEXT_MIN };   // Fase K: quadrícula 28 px i mínim 22 px (abans 30/24, Pixel Monastery Script)
+const resolveSizes = (s) => s.replace(/\$\{(PIXEL_GRID|BIG|TEXT_MIN|SMALL)(?:\s*([+-])\s*(\d+))?\}/g, (_, k, op, n) => String(SZ[k] + (op ? (op === '+' ? 1 : -1) * Number(n) : 0)));
 test('I1. El títol visible és «El Poble» (majúscula inicial); el nom intern (identificador de partida i claus) no ha canviat', () => {
   expect(GAME_TITLE === 'El Poble', GAME_TITLE); const m = read('../src/main.js'); expect(/document\.title = GAME_TITLE/.test(m), 'document.title'); expect(!/The Forgotten Village<\/div>/.test(m), 'ja no es mostra l\'antic títol');
   expect(read('../src/game/saveGame.js').includes('the-forgotten-village'), 'identificador tècnic intacte');
 });
 test('I2. La pantalla inicial és la de titleScreen.js (capa amb el mateix mecanisme display flex/none) i els controls inclouen E, Esc i el ratolí', () => {
-  const m = read('../src/main.js'); expect(/const overlay = createTitleScreen\(document\.body\)/.test(m), 'overlay'); expect(/overlay\.style\.display = 'none'/.test(m) && /overlay\.style\.display = 'flex'/.test(m), 'toggle');
+  const m = read('../src/main.js'); expect(/const overlay = createTitleScreen\(document\.body[,)]/.test(m), 'overlay');   // Fase K: createTitleScreen(document.body, { onNew, onContinue, hasSave })
+  expect(/overlay\.style\.display = 'none'/.test(m) && /overlay\.style\.display = 'flex'/.test(m), 'toggle');
   const t = CONTROLS.map((c) => c.join(' ')).join(' '); expect(/W A S D/.test(t) && /Ratol/.test(t) && /\bE\b/.test(t) && /Esc/.test(t), t);
 });
-test('I3. Una sola font al paquet: només PixelMonasteryScript.woff (woff vàlid) + LLICENCIES.md; ja no hi ha cap fitxer de Gloock ni de Crimson Pro', () => {
-  expect(FONT_FACES.length === 1 && FONT_FACES[0].family === 'Pixel Monastery Script' && FONT_FACES[0].style === 'normal', 'una sola @font-face');
-  const files = fs.readdirSync(FONT_DIR); expect(files.filter((f) => /\.(woff2?|ttf|otf)$/i.test(f)).join() === 'PixelMonasteryScript.woff', `fitxers de font: ${files.join(', ')}`);
-  expect(!files.some((f) => /gloock|crimson|OFL/i.test(f)), 'cap residu de Gloock/Crimson Pro/OFL');
-  const b = fs.readFileSync(new URL(FONT_FACES[0].url)); expect(b.slice(0, 4).toString() === 'wOFF' && b.length > 20000, 'woff vàlid'); expect(!/^https?:/.test(FONT_FACES[0].url), 'URL local');
+test('I3. Dues fonts locals i res més: Pixelify Sans (interfície) i Anton (portada) a public/fonts, amb TTF vàlids, i cap residu de Gloock/Crimson Pro; Pixel Monastery Script només com a font dels cartells del món (src/assets/fonts + LLICENCIES.md)', () => {
+  expect(FONT_FACES.length === 2 && FONT_FACES[0].family === 'Pixelify Sans' && FONT_FACES[1].family === 'Anton' && FONT_FACES.every((f) => f.style === 'normal'), 'dues @font-face');
+  const PUB = new URL('../public/fonts/', import.meta.url); const pub = fs.readdirSync(PUB);
+  expect(pub.filter((f) => /\.(woff2?|ttf|otf)$/i.test(f)).sort().join() === 'Anton-Regular.ttf,PixelifySans-Regular.ttf', `fitxers de font a public/fonts: ${pub.join(', ')}`);
+  for (const f of ['Anton-Regular.ttf', 'PixelifySans-Regular.ttf']) { const b = fs.readFileSync(new URL(f, PUB)); expect(b.readUInt32BE(0) === 0x00010000 && b.length > 20000, `${f}: TTF vàlid`); }
+  for (const f of FONT_FACES) expect(!/^https?:/.test(f.url) && !/^https?:/.test(f.urlTtf), 'URL local');
+  expect(fs.existsSync(new URL('LLEGEIX-ME.txt', PUB)), 'public/fonts/LLEGEIX-ME.txt');
+  const files = fs.readdirSync(FONT_DIR); expect(files.filter((f) => /\.(woff2?|ttf|otf)$/i.test(f)).join() === 'PixelMonasteryScript.woff', `src/assets/fonts: ${files.join(', ')}`);
+  expect(!files.some((f) => /gloock|crimson|OFL/i.test(f)) && !fs.readdirSync(PUB).some((f) => /gloock|crimson/i.test(f)), 'cap residu de Gloock/Crimson Pro/OFL');
+  const b = fs.readFileSync(new URL('PixelMonasteryScript.woff', FONT_DIR)); expect(b.slice(0, 4).toString() === 'wOFF' && b.length > 20000, 'woff vàlid (worldText.js)');
 });
-test('I4. fontFaceCSS: una @font-face amb font-display: block (mai es veu una altra font mentre carrega), font-synthesis: none i regla global per a html/body/botons/inputs', () => {
-  const css = fontFaceCSS(); expect((css.match(/@font-face/g) || []).length === 1 && /font-display: block/.test(css), 'font-face'); expect(/font-synthesis: none/.test(css), 'sense negreta/cursiva falses');
-  expect(/html, body, button, input, select, textarea \{ font-family: 'Pixel Monastery Script'; font-synthesis: none; \}/.test(css), 'regla global'); expect(!/serif|Georgia|Palatino|Gloock|Crimson/i.test(css + FONT_PIXEL), 'cap pila de reserva');
+test('I4. fontFaceCSS: dues @font-face amb font-display: block (mai es veu una altra font mentre carrega), font-synthesis: none i regla global per a html/body/botons/inputs amb la pila de la interfície', () => {
+  const css = fontFaceCSS(); expect((css.match(/@font-face/g) || []).length === 2 && /font-display: block/.test(css), 'font-face'); expect(/font-synthesis: none/.test(css), 'sense negreta/cursiva falses');
+  expect(css.includes(`html, body, button, input, select, textarea { font-family: ${FONT_PIXEL}; font-synthesis: none; }`), 'regla global');
+  expect(FONT_PIXEL === "'Pixelify Sans', 'Courier New', monospace", FONT_PIXEL);   // pila de reserva INTENCIONADA de la Fase K (monoespaiada)
+  expect(!/serif|Georgia|Palatino|Gloock|Crimson/i.test(css), 'cap pila de reserva serif');
 });
-test('I5. Les fonts antigues no existeixen com a exports (FONT_TITLE / FONT_TEXT) ni s\'importen enlloc', () => {
-  const t = CODE('ui/theme.js'); expect(!/FONT_TITLE|FONT_TEXT/.test(t), 'theme.js'); for (const f of SRC_FILES) expect(!/FONT_TITLE|FONT_TEXT/.test(strip(fs.readFileSync(f, 'utf8'))), f.pathname);
+test('I5. Les fonts antigues no existeixen (FONT_TEXT, Gloock, Crimson Pro) i FONT_TITLE (Anton) només és a la portada', () => {
+  const t = CODE('ui/theme.js'); expect(!/FONT_TEXT|Gloock|Crimson/.test(t), 'theme.js'); expect(/export const FONT_TITLE =/.test(t), 'FONT_TITLE (Fase K)');
+  const users = []; for (const f of SRC_FILES) { const c = strip(fs.readFileSync(f, 'utf8')); expect(!/FONT_TEXT/.test(c), f.pathname); if (/FONT_TITLE/.test(c)) users.push(f.pathname.split('/src/')[1]); }
+  expect(users.sort().join() === 'ui/theme.js,ui/titleScreen.js', `FONT_TITLE només a theme.js i titleScreen.js: ${users}`);
 });
 
 // =====================================================================
 SECTION('M. Auditoria tipogràfica: cap ús residual de Crimson Pro, Gloock ni de cap altra tipografia');
 // =====================================================================
-test('M1. Cap font alternativa al codi: ni Crimson Pro, Gloock, Georgia, Palatino, Times, Arial, Helvetica, Courier, Verdana, system-ui ni famílies genèriques (serif, sans-serif, monospace, cursive, fantasy)', () => {
-  const bad = []; for (const f of SRC_FILES) { const c = strip(fs.readFileSync(f, 'utf8')); const m = c.match(/Crimson|Gloock|Georgia|Palatino|Times New|Arial|Helvetica|Courier|Verdana|Tahoma|Trebuchet|Segoe|system-ui|-apple-system|BlinkMacSystemFont|\b(?:sans-serif|serif|monospace|cursive|fantasy)\b/i); if (m) bad.push(`${f.pathname.split('/src/')[1]}: ${m[0]}`); }
+test('M1. Cap font alternativa al codi: ni Crimson Pro, Gloock, Georgia, Palatino, Times, Arial, Helvetica, Courier, Verdana, system-ui ni famílies genèriques (serif, sans-serif, monospace, cursive, fantasy) — llevat de les dues piles de reserva INTENCIONADES de ui/theme.js (Fase K), que han de ser exactament les aprovades', () => {
+  const STACKS = [/^export const FONT_PIXEL = .*$/m, /^export const FONT_TITLE = .*$/m];
+  const bad = []; for (const f of SRC_FILES) { const rel = f.pathname.split('/src/')[1]; let c = strip(fs.readFileSync(f, 'utf8'));
+    if (rel === 'ui/theme.js') { for (const re of STACKS) { expect(re.test(c), 'falta una pila de fonts de theme.js'); c = c.replace(re, ''); } }
+    const m = c.match(/Crimson|Gloock|Georgia|Palatino|Times New|Arial|Helvetica|Courier|Verdana|Tahoma|Trebuchet|Segoe|system-ui|-apple-system|BlinkMacSystemFont|\b(?:sans-serif|serif|monospace|cursive|fantasy)\b/i); if (m) bad.push(`${rel}: ${m[0]}`); }
+  expect(bad.length === 0, bad.join('; '));
+  expect(FONT_PIXEL === "'Pixelify Sans', 'Courier New', monospace" && FONT_TITLE === "'Anton', Impact, 'Haettenschweiler', 'Arial Narrow', sans-serif", `piles: ${FONT_PIXEL} / ${FONT_TITLE}`);
+});
+test('M2. Tots els `font-family` del codi són Pixelify Sans (via FONT / FONT_PIXEL / FONT_FAMILY) i només la portada (titleScreen.js) usa FONT_TITLE (Anton); cap `font:` abreujat porta una altra família', () => {
+  const bad = []; for (const f of SRC_FILES) { const rel = f.pathname.split('/src/')[1]; const c = strip(fs.readFileSync(f, 'utf8')); for (const m of c.matchAll(/font-family:\s*([^;`'"\n]*(?:'[^']*')?[^;`\n]*)/g)) { const v = m[1].trim(); if (!/^\$\{(FONT|FONT_PIXEL)\}$/.test(v) && !(rel === 'ui/theme.js' && v === "'${f.family}'") && !(rel === 'ui/titleScreen.js' && v === '${FONT_TITLE}') && !/^'Pixel Monastery Script'/.test(v)) bad.push(`${rel}: ${v}`); } for (const m of c.matchAll(/[^-]font:\s*[^;`\n]*/g)) bad.push(`${f.pathname.split('/src/')[1]}: ${m[0].trim()}`); }
   expect(bad.length === 0, bad.join('; '));
 });
-test('M2. Tots els `font-family` del codi són Pixel Monastery Script (via FONT / FONT_PIXEL / FONT_FAMILY) i cap `font:` abreujat porta una altra família', () => {
-  const bad = []; for (const f of SRC_FILES) { const rel = f.pathname.split('/src/')[1]; const c = strip(fs.readFileSync(f, 'utf8')); for (const m of c.matchAll(/font-family:\s*([^;`'"\n]*(?:'[^']*')?[^;`\n]*)/g)) { const v = m[1].trim(); if (!/^\$\{(FONT|FONT_PIXEL)\}$/.test(v) && !(rel === 'ui/theme.js' && v === "'${f.family}'") && !/^'Pixel Monastery Script'/.test(v)) bad.push(`${rel}: ${v}`); } for (const m of c.matchAll(/[^-]font:\s*[^;`\n]*/g)) bad.push(`${f.pathname.split('/src/')[1]}: ${m[0].trim()}`); }
-  expect(bad.length === 0, bad.join('; '));
-});
-test('M3. Tot el text dibuixat al canvas (mapa, icones, etiquetes) fa servir ctx.font amb FONT_PIXEL i ≥ 24 px', () => {
-  let n = 0; for (const f of SRC_FILES) { const c = resolveSizes(strip(fs.readFileSync(f, 'utf8'))); for (const m of c.matchAll(/\.font\s*=\s*([^;\n]+)/g)) { n++; const mm = m[1].match(/^`(\d+)px \$\{FONT_PIXEL\}`$/); expect(mm && Number(mm[1]) >= 24, `${f.pathname.split('/src/')[1]}: ctx.font = ${m[1]}`); } }
+test('M3. Tot el text dibuixat al canvas (mapa, icones, etiquetes) fa servir ctx.font amb FONT_PIXEL i ≥ TEXT_MIN (22 px, Fase K; abans 24)', () => {
+  let n = 0; for (const f of SRC_FILES) { const c = resolveSizes(strip(fs.readFileSync(f, 'utf8'))); for (const m of c.matchAll(/\.font\s*=\s*([^;\n]+)/g)) { n++; const mm = m[1].match(/^`(\d+)px \$\{FONT_PIXEL\}`$/); expect(mm && Number(mm[1]) >= TEXT_MIN, `${f.pathname.split('/src/')[1]}: ctx.font = ${m[1]}`); } }
   expect(n >= 4, `només ${n} ctx.font trobats`);
 });
-test('M4. Cap mida de text de la interfície per sota de 24 px (CSS, estils en línia i clamp); la mida «normal» és de 30 px (quadrícula nativa)', () => {
+test('M4. Cap mida de text de la interfície per sota de TEXT_MIN = 22 px (CSS, estils en línia i clamp); la mida «normal» és PIXEL_GRID = 28 px (Fase K; abans 24 / 30 amb Pixel Monastery Script)', () => {
   const sizes = []; for (const rel of UI_FILES) { const c = resolveSizes(CODE(rel)); for (const m of c.matchAll(/font-size:\s*(?:clamp\()?\s*(\d+(?:\.\d+)?)px/g)) sizes.push([rel, Number(m[1])]); }
-  expect(sizes.length >= 20, `només ${sizes.length} mides`); const low = sizes.filter(([, v]) => v < 24); expect(low.length === 0, `per sota de 24 px: ${JSON.stringify(low)}`);
-  expect(sizes.filter(([, v]) => v === 30).length >= 12 && sizes.filter(([, v]) => v === 24).length >= 8, 'ús de les dues mides base (30 i 24)');
-  expect(!sizes.some(([, v]) => v !== 30 && v !== 24 && v < 30), 'cap mida intermèdia entre 24 i 30 (a 24 i 30 la font es veu nítida)');
+  expect(sizes.length >= 20, `només ${sizes.length} mides`); const low = sizes.filter(([, v]) => v < TEXT_MIN); expect(low.length === 0, `per sota de ${TEXT_MIN} px: ${JSON.stringify(low)}`);
+  expect(sizes.filter(([, v]) => v === PIXEL_GRID).length >= 8 && sizes.filter(([, v]) => v === TEXT_MIN).length >= 8, `ús de les dues mides base (${PIXEL_GRID} i ${TEXT_MIN})`);
 });
 test('M5. Cap negreta ni cursiva: ni `italic`, ni `bold`, ni `font-weight` ≠ normal/400 ni <b>/<i>/<em>/<strong> amb estil propi (la font no en té; font-synthesis: none ho impediria igualment)', () => {
   const bad = []; for (const f of SRC_FILES) { const c = strip(fs.readFileSync(f, 'utf8')); if (/font-style:\s*italic|\bitalic\b/.test(c)) bad.push(`${f.pathname.split('/src/')[1]}: italic`); if (/\bbold\b|font-weight:\s*(?:[5-9]00|bold)/.test(c)) bad.push(`${f.pathname.split('/src/')[1]}: bold`); }
   expect(bad.length === 0, bad.join('; '));
 });
 test('M6. Tots els elements de la interfície i les finestres declaren la font: .fv-pause (menú), .fv-frame→arrel, pantalla inicial, nota, HUD (indicació, missatge, inventari) i regla global', () => {
-  expect(/\.fv-pause \{[^}]*font-family: \$\{FONT\}[^}]*font-synthesis: none/.test(CODE('ui/pauseMenu.js')), 'pausa'); expect(/font-family: \$\{FONT_PIXEL\}; text-align: center; cursor: pointer;/.test(CODE('ui/titleScreen.js')), 'pantalla inicial');
+  expect(/\.fv-pause \{[^}]*font-family: \$\{FONT\}[^}]*font-synthesis: none/.test(CODE('ui/pauseMenu.js')), 'pausa'); expect(/\.fv-title-screen \{(?:[^}]|\$\{[^}]*\})*font-family: \$\{FONT_PIXEL\}; font-synthesis: none/.test(CODE('ui/titleScreen.js')) && /\.fv-ts-title \{(?:[^}]|\$\{[^}]*\})*font-family: \$\{FONT_TITLE\}(?:[^}]|\$\{[^}]*\})*font-synthesis: none/.test(CODE('ui/titleScreen.js')), 'pantalla inicial (text interior i títol)');
   expect(/font-family: \$\{FONT_PIXEL\}; font-synthesis: none; font-size: \$\{PIXEL_GRID\}px/.test(CODE('ui/noteView.js')), 'nota'); const m = CODE('main.js'); expect((m.match(/font-family: \$\{FONT_PIXEL\}; font-synthesis: none;/g) || []).length === 3, 'HUD: indicació, missatge i inventari');
   expect(/installTheme\(\)/.test(m), 'installTheme() cridat');
 });
-test('M7. La interfície no fa servir cap caràcter que la font no té: es llegeix la taula cmap del woff i es comprova tot caràcter no ASCII del codi (excepte dades de layout.js i el dibuix de la fletxa del cartell)', () => {
-  const b = fs.readFileSync(new URL(FONT_FACES[0].url)); const dir = []; const n = b.readUInt16BE(12);
-  for (let i = 0; i < n; i++) { const o = 44 + i * 20; dir.push({ tag: b.slice(o, o + 4).toString(), off: b.readUInt32BE(o + 4), clen: b.readUInt32BE(o + 8), olen: b.readUInt32BE(o + 12) }); }
-  const t = dir.find((d) => d.tag === 'cmap'); const raw = b.slice(t.off, t.off + t.clen); const cm = t.clen < t.olen ? zlib.inflateSync(raw) : raw; const cps = new Set();
+test('M7. La interfície no fa servir cap caràcter que la font no té: es llegeix la taula cmap del TTF de Pixelify Sans (public/fonts) i es comprova tot caràcter no ASCII del codi (excepte dades de layout.js i el dibuix de la fletxa del cartell)', () => {
+  const b = fs.readFileSync(new URL('../public/fonts/PixelifySans-Regular.ttf', import.meta.url)); const n = b.readUInt16BE(4); let cm = null;
+  for (let i = 0; i < n; i++) { const o = 12 + i * 16; if (b.slice(o, o + 4).toString() === 'cmap') { const off = b.readUInt32BE(o + 8); const len = b.readUInt32BE(o + 12); cm = b.slice(off, off + len); } }
+  expect(cm, 'sense taula cmap'); const cps = new Set();
   const nt = cm.readUInt16BE(2); for (let i = 0; i < nt; i++) { const pid = cm.readUInt16BE(4 + i * 8); const eid = cm.readUInt16BE(6 + i * 8); const off = cm.readUInt32BE(8 + i * 8); if (!((pid === 3 && (eid === 1 || eid === 10)) || pid === 0)) continue; const fmt = cm.readUInt16BE(off);
-    if (fmt === 4) { const sc = cm.readUInt16BE(off + 6) / 2; const endO = off + 14; const startO = endO + sc * 2 + 2; for (let s = 0; s < sc; s++) { const e = cm.readUInt16BE(endO + s * 2); const st = cm.readUInt16BE(startO + s * 2); for (let c = st; c <= e && c < 0xffff; c++) cps.add(c); } }
+    if (fmt === 4) { const sc = cm.readUInt16BE(off + 6) / 2; const endO = off + 14; const startO = endO + sc * 2 + 2; for (let s2 = 0; s2 < sc; s2++) { const e = cm.readUInt16BE(endO + s2 * 2); const st = cm.readUInt16BE(startO + s2 * 2); for (let c = st; c <= e && c < 0xffff; c++) cps.add(c); } }
     else if (fmt === 12) { const ng = cm.readUInt32BE(off + 12); for (let g = 0; g < ng; g++) { const st = cm.readUInt32BE(off + 16 + g * 12); const e = cm.readUInt32BE(off + 20 + g * 12); for (let c = st; c <= e; c++) cps.add(c); } } }
-  expect(cps.size > 300 && cps.has(0x45) && cps.has(0xe7) && cps.has(0xb7), `cmap llegida (${cps.size} caràcters)`);
-  for (const ch of '«»—→➤✕…') expect(!cps.has(ch.codePointAt(0)), `la font ara SÍ té ${ch}: es podria tornar a fer servir`);   // documenta el motiu de les substitucions
+  expect(cps.size > 200 && cps.has(0x45) && cps.has(0xe7) && cps.has(0xb7), `cmap llegida (${cps.size} caràcters)`);
+  for (const ch of '0123456789àèéíòóúçñ') expect(cps.has(ch.codePointAt(0)), `la font nova ha de tenir ${ch} (dígits reals i accents catalans, Fase K)`);
   const bad = []; for (const f of SRC_FILES) { const rel = f.pathname.split('/src/')[1]; if (rel === 'world/layout.js') continue; const c = strip(fs.readFileSync(f, 'utf8'));
     for (const ch of new Set(c)) if (ch.charCodeAt(0) > 126 && !cps.has(ch.codePointAt(0)) && !(rel === 'world/village.js' && ch === '→')) bad.push(`${rel}: ${ch} (U+${ch.codePointAt(0).toString(16)})`); }
   expect(bad.length === 0, `caràcters sense glif a la font: ${bad.join('; ')}`);
 });
-test('M8. Els números: la font els escriu en xifres romanes i el zero és buit; el joc ho gestiona (0 claus = «Cap clau de N», la data desada sense «00» ni «:», mitjanit amb paraules)', () => {
+test('M8. Els números: la font de la Fase K té xifres reals, però el joc continua gestionant el zero amb paraules (0 claus = «Cap clau de N», la data desada sense «00» ni «:», mitjanit amb paraules)', () => {
   expect(inventorySummary([{ collected: false }, { collected: false }, { collected: false }]) === 'Cap clau de 3', 'zero claus'); expect(inventorySummary([{ collected: true }, { collected: false }, { collected: false }]) === '1 de 3 claus', 'una clau');
   expect(numeral(0) === 'cap' && numeral(7) === '7', 'numeral()');
   for (const [iso, want] of [['2026-11-21T10:30:00', '21 de novembre de 2026, 10 h 30 min'], ['2026-04-05T00:05:00', "5 d'abril de 2026, mitjanit 5 min"], ['2026-12-01T15:00:00', '1 de desembre de 2026, 15 h']]) { const g = formatSavedAt(iso); expect(g === want, `${iso} → ${g}`); expect(!/\b0\d|:|00/.test(g), `zero o dos punts a la data: ${g}`); }
@@ -437,35 +451,37 @@ test('K2. titleScale: sempre un enter ≥ 1, creix amb la finestra i no se surt 
   }
   expect(titleScale(1920, 1080) > titleScale(800, 500) && titleScale(100, 100) === 1, 'monòton i mínim 1');
 });
-test('K3. La pantalla inicial usa la imatge amb factor enter (image-rendering: pixelated) i té text de reserva amb la mateixa font si no carrega', () => {
-  const t = read('../src/ui/titleScreen.js'); expect(/image-rendering: crisp-edges; image-rendering: pixelated/.test(t) && /TITLE_IMAGE\.url/.test(t) && /fv-fallback/.test(t) && /'error'/.test(t), 'imatge + reserva'); expect(/aria-label/.test(t), 'accessible');
+test('K3. La portada és text («EL POBLE», Anton, majúscules, mida fluida amb clamp) amb desgast SVG subtil i accessible (aria-label); les imatges del títol de la D.6 ja no es fan servir a la portada', () => {
+  const t = read('../src/ui/titleScreen.js'); expect(/\.fv-ts-title \{(?:[^}]|\$\{[^}]*\})*font-family: \$\{FONT_TITLE\}(?:[^}]|\$\{[^}]*\})*font-size: clamp\((?:[^}]|\$\{[^}]*\})*text-transform: uppercase/.test(t), 'títol en text amb Anton i clamp'); expect(/WEAR/.test(t) && /aria-label/.test(t), 'desgast + accessible');
+  expect(!/image-rendering|TITLE_IMAGE\.url|fv-fallback/.test(t.replace(/import[^\n]*\n/, '')), 'sense imatge de títol');
 });
-test('K4. La font es carrega del paquet local i el mapa dibuixa la capçalera «El Poble» a 30 px', () => {
-  expect(/Pixel Monastery Script/.test(FONT_PIXEL), FONT_PIXEL); expect(/30px \$\{FONT_PIXEL\}`; ctx\.fillText\('El Poble'/.test(read('../src/ui/mapView.js')), 'mapa a 30 px');
+test('K4. Les fonts es carreguen del paquet local (public/fonts) i el mapa dibuixa la capçalera «El Poble» a 30 px amb FONT_PIXEL', () => {
+  expect(/^'Pixelify Sans'/.test(FONT_PIXEL), FONT_PIXEL); expect(FONT_FACES.every((f) => /fonts\//.test(f.url) && /fonts\//.test(f.urlTtf)), 'rutes locals'); expect(/30px \$\{FONT_PIXEL\}`; ctx\.fillText\('El Poble'/.test(read('../src/ui/mapView.js')), 'mapa a 30 px');
 });
 test('K5. La llicència de la Pixel Monastery Script és a LLICENCIES.md amb el nom de l\'autor i el seu estat real (no és OFL) i ja no parla de Gloock ni de Crimson Pro com a fonts del joc', () => {
   const l = read('../src/assets/fonts/LLICENCIES.md'); expect(/Pixel Monastery Script/.test(l) && /Beťko|Betko/.test(l) && /All rights reserved/i.test(l), 'falta la nota');
   expect(/no s'utilitzen|retirad/i.test(l) || !/Gloock|Crimson/.test(l.replace(/retirad[^\n]*/gi, '')), 'LLICENCIES.md encara presenta Gloock/Crimson Pro com a fonts actives');
 });
 const cssRule = (sel) => { const src = resolveSizes(read('../src/ui/pauseMenu.js')); const i = src.indexOf(`\n${sel} {`); expect(i >= 0, `no trobo la regla ${sel}`); const e = src.indexOf('\n', i + 1); return src.slice(i + 1, e < 0 ? src.length : e); };   // les regles del menú són d'una sola línia
-test('L1. Els cinc botons de navegació usen la font pixel a 30 px exactes (selector .fv-nav .fv-btn[data-tab]) i també .fv-btn (Tornar al joc), sense separació de lletres', () => {
-  for (const sel of ['.fv-nav .fv-btn[data-tab]', '.fv-btn']) { const r = cssRule(sel); expect(/font-family: \$\{FONT\}/.test(r) && /font-size: 30px/.test(r) && /letter-spacing: 0;/.test(r), `${sel}: ${r}`); }
+test('L1. Els botons de navegació usen la font pixel a PIXEL_GRID = 28 px (selector .fv-nav .fv-btn[data-tab]) i també .fv-btn (Tornar al joc); amb una separació de lletres petita (≤ 0,05 em) i sense text-transform', () => {
+  for (const sel of ['.fv-nav .fv-btn[data-tab]', '.fv-btn']) { const r = cssRule(sel); expect(/font-family: \$\{FONT\}/.test(r) && new RegExp(`font-size: ${PIXEL_GRID}px`).test(r), `${sel}: ${r}`); const ls = /letter-spacing: ([\d.]+)(em|;)/.exec(r); expect(!ls || (ls[2] === 'em' && Number(ls[1]) <= 0.05), `${sel}: ${r}`); }
 });
-test('L2. Els noms dels cinc botons porten majúscula inicial i la resta en minúscula (Inventari, Documents, Mapa, Guardar, Carregar), i no hi ha text-transform al menú', () => {
-  expect(TABS.map((t) => t[1]).join(',') === 'Inventari,Documents,Mapa,Guardar,Carregar', TABS.map((t) => t[1]).join(','));
-  expect(!/text-transform/.test(CODE('ui/pauseMenu.js')), 'cap text-transform que torni a posar majúscules al menú');
+test('L2. Els noms de les pestanyes porten majúscula inicial i la resta en minúscula (Inventari, Documents, Mapa, Controls, Guardar, Carregar; Fase K hi afegeix «Controls»), i no hi ha text-transform que els canviï', () => {
+  expect(TABS.map((t) => t[1]).join(',') === 'Inventari,Documents,Mapa,Controls,Guardar,Carregar', TABS.map((t) => t[1]).join(','));
+  const ptt = (CODE('ui/pauseMenu.js').match(/text-transform: \w+/g) || []); expect(ptt.length === 1 && ptt[0] === 'text-transform: uppercase' && /\.fv-title \{(?:[^}]|\$\{[^}]*\})*text-transform: uppercase/.test(CODE('ui/pauseMenu.js')), `només el rètol «Pausa» (.fv-title) va en majúscules: ${ptt}`);
 });
-test('L3. «Pausa» i les capçaleres interiors (.fv-title i .fv-h) segueixen en font pixel a 30 px, i el text «Pausa» té majúscula inicial', () => {
-  for (const sel of ['.fv-title', '.fv-h']) { const r = cssRule(sel); expect(/font-family: \$\{FONT\}/.test(r) && /font-size: 30px/.test(r) && /letter-spacing: 0;/.test(r), `${sel}: ${r}`); }
+test('L3. «Pausa» (.fv-title, TEXT_MIN) i les capçaleres interiors (.fv-h, PIXEL_GRID + 4) segueixen en la font pixel, i el text «Pausa» té majúscula inicial', () => {
+  for (const [sel, px] of [['.fv-title', TEXT_MIN], ['.fv-h', PIXEL_GRID + 4]]) { const r = cssRule(sel); expect(/font-family: \$\{FONT\}/.test(r) && new RegExp(`font-size: ${px}px`).test(r), `${sel}: ${r}`); }
   expect(/el\('div', 'fv-title', 'Pausa'\)/.test(read('../src/ui/pauseMenu.js')), 'Pausa');
 });
-test('L4. Els textos descriptius del menú també són Pixel Monastery Script, a 24 px (mínim) i els títols de document / noms de clau a 30 px; el cos dels documents a 30 px', () => {
-  for (const sel of ['.fv-p', '.fv-sub', '.fv-key-desc', '.fv-doc-src', '.fv-legend', '.fv-note', '.fv-tag', '.fv-hint']) expect(/font-size: 24px/.test(cssRule(sel)), `${sel}: ${cssRule(sel)}`);
-  for (const sel of ['.fv-key-name', '.fv-doc-title', '.fv-doc', '.fv-doc-text', '.fv-act']) expect(/font-size: 30px/.test(cssRule(sel)), `${sel}: ${cssRule(sel)}`);
+test('L4. Els textos descriptius del menú són a TEXT_MIN = 22 px (mínim) i els títols de document / noms de clau / botons d\'acció a PIXEL_GRID = 28 px; la llista de documents a TEXT_MIN + 2 i el cos dels documents a PIXEL_GRID - 2', () => {
+  for (const sel of ['.fv-p', '.fv-sub', '.fv-key-desc', '.fv-doc-src', '.fv-legend', '.fv-note', '.fv-tag', '.fv-hint']) expect(new RegExp(`font-size: ${TEXT_MIN}px`).test(cssRule(sel)), `${sel}: ${cssRule(sel)}`);
+  for (const sel of ['.fv-key-name', '.fv-doc-title', '.fv-act']) expect(new RegExp(`font-size: ${PIXEL_GRID}px`).test(cssRule(sel)), `${sel}: ${cssRule(sel)}`);
+  expect(new RegExp(`font-size: ${TEXT_MIN + 2}px`).test(cssRule('.fv-doc')) && new RegExp(`font-size: ${PIXEL_GRID - 2}px`).test(cssRule('.fv-doc-text')), 'llista i cos dels documents');
   expect(/\.fv-pause \{[^}]*font-family: \$\{FONT\}/.test(resolveSizes(read('../src/ui/pauseMenu.js'))), 'família base del menú');
 });
-test('L5. Capçaleres amb majúscula inicial (header(...)); documents amb la llista a dalt i el text a tota l\'amplada (30 px només hi caben ~22 lletres en una columna estreta)', () => {
-  const src = read('../src/ui/pauseMenu.js'); const hs = [...src.matchAll(/header\('([^']+)'/g)].map((m) => m[1]); expect(hs.join(',') === 'Inventari,Documents,Mapa,Guardar,Carregar,So', hs.join(','));   // Fase G: s'hi afegeix la pestanya «So» (opcional, només si el joc té àudio)
+test('L5. Capçaleres amb majúscula inicial (header(...)); documents amb la llista a dalt i el text a tota l\'amplada (en una columna estreta hi caben poques lletres)', () => {
+  const src = read('../src/ui/pauseMenu.js'); const hs = [...src.matchAll(/header\('([^']+)'/g)].map((m) => m[1]); expect(hs.join(',') === 'Inventari,Documents,Mapa,Guardar,Carregar,So,Controls', hs.join(','));   // Fase G: s'hi afegeix la pestanya «So» (opcional, només si el joc té àudio); Fase K: «Controls»
   expect(/flex-direction: column/.test(cssRule('.fv-docs')) && /flex-direction: row/.test(cssRule('.fv-doclist')) && /flex-wrap: wrap/.test(cssRule('.fv-doclist')), 'disposició dels documents');
   expect(/overflow: auto/.test(cssRule('.fv-content')), 'el contingut fa scroll en lloc de tallar-se');
 });

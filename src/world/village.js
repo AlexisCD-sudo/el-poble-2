@@ -5866,6 +5866,7 @@ export function buildVillage(scene, options = {}) {
     root.removeFromParent();
     root.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
     Object.values(mats).forEach((m) => m.dispose());
+    if (wardrobeDoors) { const shared = new Set(Object.values(mats)); wardrobeDoors.group.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { if (!shared.has(m)) m.dispose(); }); }); }   // materials propis de l'armari (cavitat, ciri, halo, taca de llum), que no són a `mats`
     Object.values(tex).forEach((t) => { if (t) t.dispose(); });
   }
 

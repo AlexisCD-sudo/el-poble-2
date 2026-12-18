@@ -8,7 +8,7 @@ import { createBelfry } from '../src/player/belfry.js';
 import { BELFRY } from '../src/world/belfryData.js';
 import { createSewer, validateSewerState, SEWER_GEAR_IDS } from '../src/player/sewer.js';
 import { SOLUTION } from '../src/world/sewerData.js';
-import { GARDEN, WELL, CHAMBER, PUZZLE, PUZZLE_TEXT, FINALE_TIMING, FINALE_LIGHT, FINALE_AUDIO, FINALE_FILES, gardenColliders, gardenClearsTree, inChamber } from '../src/world/gardenData.js';
+import { GARDEN, WELL, MANHOLE, CHAMBER, PUZZLE, PUZZLE_TEXT, FINALE_TIMING, FINALE_LIGHT, FINALE_AUDIO, FINALE_FILES, gardenColliders, gardenClearsTree, inChamber } from '../src/world/gardenData.js';
 import { FOREST_RING } from '../src/world/forestRingData.js';
 import { treeParams } from '../src/world/forestRing.js';
 import { createFinale } from '../src/player/finale.js';
@@ -96,7 +96,7 @@ const near = (t) => ({ x: t.x + 0.6, z: t.z + 0.4 });
 const pickAt = (p, id) => { const t = T(p, id); const q = near(t); return pickTarget(p.targets, q.x, q.z, t.x - q.x, t.z - q.z, { level: 0, feetY: 0, occluders: [] }); };
 const tick = (p, s) => { for (let i = 0; i < s * 60; i++) p.update(1 / 60); };
 function bfsChamber() {
-  const step = 0.25; const seen = new Set([`${WELL.exit.x},${WELL.exit.z}`]); const q = [[WELL.exit.x, WELL.exit.z]]; let hit = false;
+  const step = 0.25; const seen = new Set([`${MANHOLE.exit.x},${MANHOLE.exit.z}`]); const q = [[MANHOLE.exit.x, MANHOLE.exit.z]]; let hit = false;
   while (q.length) { const [x, z] = q.pop(); if (inChamber(x, z) && x > -18.5 && x < -17) hit = true;
     for (const [dx, dz] of [[step, 0], [-step, 0], [0, step], [0, -step]]) { const nx = +(x + dx).toFixed(3); const nz = +(z + dz).toFixed(3); const k = `${nx},${nz}`; if (!seen.has(k) && nx > -30 && nx < -9 && nz > -20 && nz < 0 && open0(nx, nz)) { seen.add(k); q.push([nx, nz]); } } }
   return hit;

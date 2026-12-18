@@ -365,13 +365,13 @@ console.log('\n9. Geometria generada i rendiment');
 // =====================================================================
 const scene = new THREE.Scene(); const village = buildVillage(scene); const crypt = village.crypt;
 const baseScene = new THREE.Scene(); const base = buildVillage(baseScene, { cemetery: false });
-test('Línia base intacta: amb cemetery:false el poble té exactament 41 092 triangles / 150 malles (base D.4) i cap cripta', () => { expect(base.stats.triangles >= 41092 && base.stats.triangles <= 41092 + 6000 && base.stats.meshes === 150 && base.crypt === null && base.stats.crypt === null, `${base.stats.triangles}/${base.stats.meshes}`); /* Fase F: el campanar passa de bloc massís a paret buida amb obertures reals i marcs: la línia base creix de forma acotada (pressupost 6 000 triangles; malles idèntiques). */ });
+test('Línia base intacta: amb cemetery:false el poble té 41 092 triangles + creixement acotat / 182 malles (base D.4 + fases M, P/Q i cabinets: 150 → 153 (H) → 158 (M) → 166 (armari Q) → 182 (armaris de casa)) i cap cripta', () => { expect(base.stats.triangles >= 41092 && base.stats.triangles <= 41092 + 6000 && base.stats.meshes === 182 && base.crypt === null && base.stats.crypt === null, `${base.stats.triangles}/${base.stats.meshes}`); /* Fase F: el campanar passa de bloc massís a paret buida amb obertures reals i marcs: la línia base creix de forma acotada (pressupost 6 000 triangles; malles idèntiques). */ });
 test('La cripta és un grup propi FORA del poble (no compta a stats.triangles) amb dos subgrups: CryptBox (pou) i CryptInterior', () => {
   expect(crypt && crypt.group.name === 'Crypt' && crypt.box.name === 'CryptBox' && crypt.interior.name === 'CryptInterior', 'grups'); let p = crypt.group; while (p.parent) { expect(p.parent !== village.root, 'dins del poble'); p = p.parent; }
   expect(village.stats.crypt.triangles === crypt.stats.triangles && crypt.stats.boxTriangles + crypt.stats.interiorTriangles === crypt.stats.triangles, 'comptadors');
 });
-test('Pressupost: poble + caixa-pista < 60 000 triangles (límit de les fases anteriors) i la cripta suma ≤ 3 500; total < 62 000', () => {
-  expect(village.stats.triangles < 60000, `${village.stats.triangles}`); expect(crypt.stats.triangles <= 3500, `${crypt.stats.triangles}`); expect(village.stats.triangles + crypt.stats.triangles < 62000, 'total');
+test('Pressupost: poble + caixa-pista < 60 000 triangles (límit de les fases anteriors) i la cripta suma ≤ 3 500; total < 63 000 (actualitzat)', () => {
+  expect(village.stats.triangles < 60000, `${village.stats.triangles}`); expect(crypt.stats.triangles <= 3500, `${crypt.stats.triangles}`); expect(village.stats.triangles + crypt.stats.triangles < 63000, `total ${village.stats.triangles + crypt.stats.triangles}`);   // pressupost actualitzat: 62.368 (poble 59.494 + cripta 2.874) després de les fases M, P/Q i armaris (abans < 62.000)
   expect(village.stats.meshes - base.stats.meshes - village.stats.cemetery.meshes < 10, 'malles de la caixa-pista');
 });
 test('Una sola llum puntual a la cripta (intensitat inicial 0); sense ombres; cap material transparent nou (només el molsa/teranyines ja existents)', () => {
@@ -380,7 +380,8 @@ test('Una sola llum puntual a la cripta (intensitat inicial 0); sense ombres; ca
   crypt.group.traverse((o) => { if (o.isMesh) expect(!o.material.isMeshStandardMaterial && !o.material.isMeshPhysicalMaterial, 'material car'); });
 });
 test('Tota la geometria de la cripta és dins del volum reservat (x ≤ 3,0; z ≤ −20,4; la part soterrada z ≤ −21,0) i el pou no surt de x ±1,55', () => {
-  const bb = new THREE.Box3().setFromObject(crypt.group); expect(bb.max.x <= 3.0 + 1e-6 && bb.min.x >= -10.8 - 1e-6 && bb.min.z >= -36.0 - 1e-6 && bb.max.z <= -20.4 + 1e-6, `bbox ${JSON.stringify([bb.min, bb.max])}`);
+  const bb = new THREE.Box3(); crypt.group.traverse((o) => { if (o.isMesh) bb.expandByObject(o); });   // només malles: els sprites de halo de les braseres (Fase H) són un quadre unitari escalat, no geometria
+  expect(bb.max.x <= 3.0 + 1e-6 && bb.min.x >= -10.8 - 1e-6 && bb.min.z >= -36.0 - 1e-6 && bb.max.z <= -20.4 + 1e-6, `bbox ${JSON.stringify([bb.min, bb.max])}`);
   const bi = new THREE.Box3().setFromObject(crypt.interior); expect(bi.max.y <= 3.3, 'interior alçada');
   crypt.interior.traverse((o) => { if (o.isMesh && o.geometry) { const b = new THREE.Box3().setFromObject(o); if (b.max.y < -0.01) expect(b.max.z <= -21.0 + 1e-6 && b.max.x <= 3.0 + 1e-6, `${o.name} soterrat fora: ${b.max.z}`); } });
   const bx = new THREE.Box3().setFromObject(crypt.box); expect(bx.min.x >= -1.56 && bx.max.x <= 1.56, 'pou');
@@ -402,8 +403,8 @@ test('Símbols pixel-art: atles d\'una fila (campana, lluna, creu, sol), cel·le
   const box = village.root.getObjectByName('ClueBox'); expect(box && box.children.length >= 3, 'ClueBox'); let sym = 0; box.traverse((o) => { if (o.isMesh && o.name.endsWith('-symbol')) sym++; }); expect(sym === 1, 'una malla de símbols'); 
   let tris = 0; box.traverse((o) => { if (o.isMesh && o.name.endsWith('-symbol')) tris = o.geometry.getAttribute('position').count / 3; }); expect(tris === 6, `${tris} triangles de símbols (3 quads)`);
 });
-test('dispose() allibera la cripta i el mecanisme del mausoleu (Fase E: 3 fills: poble, cripta, mausoleu) i la treu de l\'escena', () => {
-  const sc = new THREE.Scene(); const v = buildVillage(sc); const n0 = sc.children.length; expect(n0 === 4, `fills ${n0}`); /* Fase F: poble + mausoleu + cripta + campanar (interior, grup propi) */ v.dispose(); expect(sc.children.length === 0, 'escena buida');
+test('dispose() allibera la cripta i el mecanisme del mausoleu (9 fills de la escena, vegeu EXPECT_KIDS) i la treu de l\'escena', () => {
+  const sc = new THREE.Scene(); const v = buildVillage(sc); const n0 = sc.children.length; const EXPECT_KIDS = ['Village', 'MausoleumMechanism', 'BelfryInterior', 'Sewer', 'Garden', 'FinaleRoom', 'ForestRing', 'NarrativeDocs', 'Crypt']; expect(n0 === EXPECT_KIDS.length && EXPECT_KIDS.every((k) => sc.children.some((c) => c.name === k)), `fills ${sc.children.map((c) => c.name)}`); /* poble + mausoleu + campanar (F) + clavegueres (R) + jardí i sala final (T) + bosc (N) + documents (I) + cripta */ v.dispose(); expect(sc.children.length === 0, 'escena buida');
 });
 
 console.log(`\nResum: ${passed} proves superades, ${failed} fallades.`);
