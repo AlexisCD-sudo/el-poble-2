@@ -30,12 +30,12 @@ export function createGamepad(h) {
       const start = edge(pad, 'START'); const a = edge(pad, 'A'); const b = edge(pad, 'B'); const y = edge(pad, 'Y');
       if (!h.active()) {   // ratolí lliure (portada o pausa)
         releaseAll();
-        if (h.menu && h.menu.visible()) {   // Fase Z3.4: navegació pel menú de pausa (creu/estic: moure's; A: triar; LB/RB: pestanya; estic dret: desplaçar; B/Start: tornar al joc)
+        if (h.menu && h.menu.visible()) {   // Fase Z3.4: navegació pel menú de pausa (creu/estic: moure's en 2D; A: triar; LB/RB: pestanya; estic dret: desplaçar; B/Start: tornar al joc)
           const m = h.menu; const dy = pad.axes[3] || 0; if (Math.abs(dy) > 0.25) m.scroll(dy * GP.menuScroll * dt);
           const up = edge(pad, 'UP'); const dn = edge(pad, 'DOWN'); const lf = edge(pad, 'LEFT'); const rt = edge(pad, 'RIGHT'); const lb = edge(pad, 'LB'); const rb = edge(pad, 'RB');
           const lx = pad.axes[0] || 0; const ly = pad.axes[1] || 0; const sx = (lx > 0.6 ? 1 : lx < -0.6 ? -1 : 0); const sy = (ly > 0.6 ? 1 : ly < -0.6 ? -1 : 0);
           const stX = sx !== (prev.sx || 0) ? sx : 0; const stY = sy !== (prev.sy || 0) ? sy : 0; prev.sx = sx; prev.sy = sy;
-          if (up.down || lf.down || stY < 0 || stX < 0) m.move(-1); else if (dn.down || rt.down || stY > 0 || stX > 0) m.move(1);
+          if (up.down || stY < 0) m.move('up'); else if (dn.down || stY > 0) m.move('down'); else if (lf.down || stX < 0) m.move('left'); else if (rt.down || stX > 0) m.move('right');   // navegació espacial: esquerra/dreta per la barra de pestanyes, amunt/avall cap al contingut
           if (lb.down) m.tab(-1); if (rb.down) m.tab(1);
           if (a.down) m.activate(); if (b.down || start.down) h.resume();
           return;

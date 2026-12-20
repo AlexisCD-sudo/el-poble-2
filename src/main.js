@@ -812,7 +812,16 @@ let pitch = 0;
 const menuNav = {
   visible: () => pauseMenu.isVisible(),
   buttons: () => Array.from(pauseMenu.element.querySelectorAll('button')).filter((b) => b.offsetParent !== null),
-  move(d) { const bs = this.buttons(); if (!bs.length) return; const i = bs.indexOf(document.activeElement); const n = i < 0 ? (d > 0 ? 0 : bs.length - 1) : (i + d + bs.length) % bs.length; bs[n].focus({ focusVisible: true }); bs[n].scrollIntoView({ block: 'nearest' }); },
+  move(dir) {   // navegació espacial: tria el botó més proper en la direcció demanada (pestanyes en horitzontal, contingut cap avall)
+    const bs = this.buttons(); if (!bs.length) return; const cur = bs.indexOf(document.activeElement);
+    const go = (b) => { if (b.dataset.tab && b.dataset.tab !== pauseMenu.tab) pauseMenu.select(b.dataset.tab); b.focus({ focusVisible: true }); b.scrollIntoView({ block: 'nearest' }); };   // en caure sobre una pestanya, s'obre (després, avall entra al contingut)
+    if (cur < 0) { go(pauseMenu.element.querySelector(`button[data-tab="${pauseMenu.tab}"]`) || bs[0]); return; }
+    const c = (b) => { const r = b.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const [cx, cy] = c(bs[cur]); const v = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[dir]; let best = null; let bestScore = Infinity;
+    bs.forEach((b, i) => { if (i === cur) return; const [x, y] = c(b); const dx = x - cx; const dy = y - cy; const along = dx * v[0] + dy * v[1]; if (along < 4) return; const perp = Math.abs(dx * v[1] - dy * v[0]); const score = along + 2.5 * perp; if (score < bestScore) { bestScore = score; best = b; } });
+    if (best && dir === 'up' && best.dataset.tab && !bs[cur].dataset.tab) best = pauseMenu.element.querySelector(`button[data-tab="${pauseMenu.tab}"]`) || best;   // des del contingut, amunt torna a la pestanya oberta
+    if (best) go(best);
+  },
   activate() { const a = document.activeElement; if (a && pauseMenu.element.contains(a) && a.tagName === 'BUTTON') a.click(); else this.move(1); },
   tab(d) { const ids = Array.from(pauseMenu.element.querySelectorAll('button[data-tab]')).map((b) => b.dataset.tab); const i = Math.max(0, ids.indexOf(pauseMenu.tab)); pauseMenu.select(ids[(i + d + ids.length) % ids.length]); const t = pauseMenu.element.querySelector(`button[data-tab="${pauseMenu.tab}"]`); if (t) t.focus({ focusVisible: true }); },
   scroll(dy) { const c = pauseMenu.element.querySelector('.fv-content'); if (c) c.scrollTop += dy; },

@@ -52,3 +52,5 @@ Correccions menors fetes en aplicar-los: punt final a «ho faríem diferent.» (
 Causa: amb el ratolí lliure (menú de pausa) el comandament només sabia «tornar al joc»; no hi havia cap navegació. A més, Start podia no obrir el menú si el navegador creia que la finestra havia perdut el focus (la nova pausa suau).
 
 Canvis: `src/input/gamepad.js` (navegació: creu o estic esquerre = moure el focus, A = triar, LB/RB = pestanya anterior/següent, estic dret = desplaçar el text, B o Start = tornar al joc) i `src/main.js` (`menuNav`; Start compta com a pausa voluntària, igual que la tecla P). Prova nova: Z3.4 a `test-fase-z3.js`. Comprovat en Chromium amb un comandament simulat. No provat amb un comandament físic. `npm run build` no executat.
+
+Ajust posterior (navegació 2D): esquerra/dreta recorren les pestanyes (i les obren), avall entra al contingut (llista de documents, botons de guardar/carregar, nivells de so), amunt torna a la pestanya oberta. La navegació tria el botó més proper en la direcció demanada.
