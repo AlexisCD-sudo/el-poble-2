@@ -7,6 +7,7 @@ import { createBelfry } from '../src/player/belfry.js';
 import { BELFRY } from '../src/world/belfryData.js';
 import { createSewer } from '../src/player/sewer.js';
 import { SEWER, SEWER_DOCS } from '../src/world/sewerData.js';
+import { createGamepad } from '../src/input/gamepad.js';
 import { collectibleEntries, collectibleSummary } from '../src/ui/menuModel.js';
 import { FOREST_PATH, GROUND_OUTER_HOLES, pathPoles, pathBushes, gardenColliders, END_TEXT, PUZZLE_TEXT } from '../src/world/gardenData.js';
 import { COLLECTIBLES } from '../src/world/collectiblesData.js';
@@ -123,6 +124,17 @@ test('Z3.2: carta del fosser curta; inventari amb objectes separats de les claus
   expect(/getCollectibles: \(\) => collectibleEntries/.test(m), 'main connecta els objectes al menú');
   expect(/e\.code === 'KeyP'/.test(m) && /softPause/.test(m) && /lostByFocus/.test(m), 'tecla P i pausa suau');
   expect(/if \(soft\) \{ softPause = true;[^}]*pauseMenu\.hide\(\)/.test(m), 'sense menú quan es perd el focus');
+});
+test('Z3.4: comandament al menú de pausa: creu/estic mouen, A tria, LB/RB canvien de pestanya, B/Start tornen al joc', () => {
+  const log = []; let vis = true;
+  const g = createGamepad({ active: () => false, slab: () => 'off', key() {}, look() {}, cursor() {}, drag() {}, pause() {}, resume: () => log.push('resume'),
+    menu: { visible: () => vis, move: (d) => log.push('m' + d), activate: () => log.push('act'), tab: (d) => log.push('t' + d), scroll: (d) => log.push('s') } });
+  const pad = (btn = {}, axes = [0, 0, 0, 0]) => ({ axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: !!btn[i], value: btn[i] ? 1 : 0 })) });
+  g.poll(0.016, pad()); g.poll(0.016, pad({ 13: 1 })); g.poll(0.016, pad()); g.poll(0.016, pad({ 12: 1 })); g.poll(0.016, pad());
+  g.poll(0.016, pad({ 0: 1 })); g.poll(0.016, pad()); g.poll(0.016, pad({ 5: 1 })); g.poll(0.016, pad()); g.poll(0.016, pad({ 4: 1 })); g.poll(0.016, pad());
+  g.poll(0.016, pad({}, [0, 0.9, 0, 0])); g.poll(0.016, pad({}, [0, 0.9, 0, 0])); g.poll(0.016, pad()); g.poll(0.016, pad({ 1: 1 }));
+  expect(log.join(',') === 'm1,m-1,act,t1,t-1,m1,resume', 'seqüència: ' + log.join(','));
+  const m = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); expect(/menu: menuNav/.test(m) && /pKeyExit = true; document\.exitPointerLock/.test(m), 'main connecta el menú del comandament');
 });
 
 console.log(`\nFase Z3: ${passed} correctes, ${failed} fallides`);

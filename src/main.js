@@ -808,7 +808,17 @@ document.addEventListener('mouseup', (e) => { if (e.button === 0) endSlabDrag();
 // yaw = girar a esquerra/dreta, pitch = mirar amunt/avall (en radians).
 let yaw = 0;
 let pitch = 0;
-const MAX_PITCH = Math.PI / 2 - 0.05; createGamepad({ active: () => isLocked(), slab: () => slab.state, key: (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c })), look: (dx, dy) => { yaw -= dx; pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy)); }, cursor: (dx, dy) => { slab.cx = Math.max(0, Math.min(window.innerWidth, slab.cx + dx)); slab.cy = Math.max(0, Math.min(window.innerHeight, slab.cy + dy)); }, drag: (on) => (on ? startSlabDrag() : endSlabDrag()), pause: () => document.exitPointerLock(), resume: () => { try { requestLock(); } catch (e) { /* cal un clic */ } } }).start();   // Gairebé 90° (sense girar el cap del revés); Fase R4: comandament
+// Fase Z3.4: navegació pel menú de pausa amb comandament (el menú és DOM: es mou el focus entre els seus botons).
+const menuNav = {
+  visible: () => pauseMenu.isVisible(),
+  buttons: () => Array.from(pauseMenu.element.querySelectorAll('button')).filter((b) => b.offsetParent !== null),
+  move(d) { const bs = this.buttons(); if (!bs.length) return; const i = bs.indexOf(document.activeElement); const n = i < 0 ? (d > 0 ? 0 : bs.length - 1) : (i + d + bs.length) % bs.length; bs[n].focus({ focusVisible: true }); bs[n].scrollIntoView({ block: 'nearest' }); },
+  activate() { const a = document.activeElement; if (a && pauseMenu.element.contains(a) && a.tagName === 'BUTTON') a.click(); else this.move(1); },
+  tab(d) { const ids = Array.from(pauseMenu.element.querySelectorAll('button[data-tab]')).map((b) => b.dataset.tab); const i = Math.max(0, ids.indexOf(pauseMenu.tab)); pauseMenu.select(ids[(i + d + ids.length) % ids.length]); const t = pauseMenu.element.querySelector(`button[data-tab="${pauseMenu.tab}"]`); if (t) t.focus({ focusVisible: true }); },
+  scroll(dy) { const c = pauseMenu.element.querySelector('.fv-content'); if (c) c.scrollTop += dy; },
+};
+{ const st = document.createElement('style'); st.textContent = '.fv-pause button:focus { outline: 2px solid #e2dcc8; outline-offset: 2px; }'; document.head.appendChild(st); }
+const MAX_PITCH = Math.PI / 2 - 0.05; createGamepad({ active: () => isLocked(), slab: () => slab.state, key: (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c })), look: (dx, dy) => { yaw -= dx; pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, pitch - dy)); }, cursor: (dx, dy) => { slab.cx = Math.max(0, Math.min(window.innerWidth, slab.cx + dx)); slab.cy = Math.max(0, Math.min(window.innerHeight, slab.cy + dy)); }, drag: (on) => (on ? startSlabDrag() : endSlabDrag()), pause: () => { pKeyExit = true; document.exitPointerLock(); }, menu: menuNav, resume: () => { try { requestLock(); } catch (e) { /* cal un clic */ } } }).start();   // Gairebé 90° (sense girar el cap del revés); Fase R4: comandament
 // Fase X: controls tàctils (mòbil/tauleta). Només es munten en dispositius tàctils; teclat, ratolí i comandament no canvien.
 const touchUI = touchMode ? createTouchControls({ doc: document, win: window,
   key: (c, d) => document.dispatchEvent(new KeyboardEvent(d ? 'keydown' : 'keyup', { code: c })),

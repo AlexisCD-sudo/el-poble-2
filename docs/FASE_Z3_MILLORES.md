@@ -46,3 +46,9 @@ Limitacions: ESC amb el ratolí capturat el gestiona el navegador; per tancar el
 Només s'han canviat textos (cap ubicació ni mecànica): `narrativeDocs.js` (nou hash `b34da576f00cfbf2`), `sewerData.js`, `gardenData.js` (note, bucket, diary, END_TEXT.lines) i `collectiblesData.js` (missatges de trobada). Tests actualitzats: `test-fase-i/n/r/t/x/z3`. Tots els tests passen. `npm run build` no executat.
 
 Correccions menors fetes en aplicar-los: punt final a «ho faríem diferent.» (alcalde) i «els ha de buscar tots» (carta del fosser, concordança amb «engranatges»). L'etiqueta «Al marge, a llapis:» del registre es manté; la frase «Totes, en nit de lluna plena» s'ha eliminat.
+
+## Correccions 4 — comandament al menú de pausa (20/12/2026)
+
+Causa: amb el ratolí lliure (menú de pausa) el comandament només sabia «tornar al joc»; no hi havia cap navegació. A més, Start podia no obrir el menú si el navegador creia que la finestra havia perdut el focus (la nova pausa suau).
+
+Canvis: `src/input/gamepad.js` (navegació: creu o estic esquerre = moure el focus, A = triar, LB/RB = pestanya anterior/següent, estic dret = desplaçar el text, B o Start = tornar al joc) i `src/main.js` (`menuNav`; Start compta com a pausa voluntària, igual que la tecla P). Prova nova: Z3.4 a `test-fase-z3.js`. Comprovat en Chromium amb un comandament simulat. No provat amb un comandament físic. `npm run build` no executat.

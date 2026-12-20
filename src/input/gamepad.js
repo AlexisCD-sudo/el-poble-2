@@ -8,7 +8,7 @@
 // El navegador només deixa capturar el ratolí amb un clic: la PRIMERA vegada cal clicar la pantalla; després de la pausa, A/✕ prova de tornar al joc.
 // Mode pur (`poll(dt, pad)`): es prova a Node sense navegador.
 // =====================================================================
-export const GP = { deadzone: 0.2, moveOn: 0.4, moveOff: 0.2, yawSpeed: 2.5, pitchSpeed: 1.7, cursorSpeed: 900, buttons: { A: 0, B: 1, X: 2, Y: 3, START: 9 } };
+export const GP = { deadzone: 0.2, moveOn: 0.4, moveOff: 0.2, yawSpeed: 2.5, pitchSpeed: 1.7, cursorSpeed: 900, buttons: { A: 0, B: 1, X: 2, Y: 3, LB: 4, RB: 5, START: 9, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15 }, menuScroll: 700 };
 
 // Zona morta radial amb reescalat (0 a la zona morta, 1 al màxim) i corba quadràtica: precisió fina al centre, giro ràpid al límit.
 export function stick(x, y, dz = GP.deadzone, curve = true) {
@@ -28,8 +28,19 @@ export function createGamepad(h) {
     poll(dt, pad) {
       if (!pad) { releaseAll(); return; }
       const start = edge(pad, 'START'); const a = edge(pad, 'A'); const b = edge(pad, 'B'); const y = edge(pad, 'Y');
-      if (!h.active()) {   // ratolí lliure (portada o pausa): només intenta tornar al joc
-        releaseAll(); if (start.down || a.down) h.resume(); return;
+      if (!h.active()) {   // ratolí lliure (portada o pausa)
+        releaseAll();
+        if (h.menu && h.menu.visible()) {   // Fase Z3.4: navegació pel menú de pausa (creu/estic: moure's; A: triar; LB/RB: pestanya; estic dret: desplaçar; B/Start: tornar al joc)
+          const m = h.menu; const dy = pad.axes[3] || 0; if (Math.abs(dy) > 0.25) m.scroll(dy * GP.menuScroll * dt);
+          const up = edge(pad, 'UP'); const dn = edge(pad, 'DOWN'); const lf = edge(pad, 'LEFT'); const rt = edge(pad, 'RIGHT'); const lb = edge(pad, 'LB'); const rb = edge(pad, 'RB');
+          const lx = pad.axes[0] || 0; const ly = pad.axes[1] || 0; const sx = (lx > 0.6 ? 1 : lx < -0.6 ? -1 : 0); const sy = (ly > 0.6 ? 1 : ly < -0.6 ? -1 : 0);
+          const stX = sx !== (prev.sx || 0) ? sx : 0; const stY = sy !== (prev.sy || 0) ? sy : 0; prev.sx = sx; prev.sy = sy;
+          if (up.down || lf.down || stY < 0 || stX < 0) m.move(-1); else if (dn.down || rt.down || stY > 0 || stX > 0) m.move(1);
+          if (lb.down) m.tab(-1); if (rb.down) m.tab(1);
+          if (a.down) m.activate(); if (b.down || start.down) h.resume();
+          return;
+        }
+        if (start.down || a.down) h.resume(); return;
       }
       if (start.down) { releaseAll(); h.pause(); return; }
       const [lx, ly] = stick(pad.axes[0] || 0, pad.axes[1] || 0, GP.deadzone, false); const [rx, ry] = stick(pad.axes[2] || 0, pad.axes[3] || 0); const mode = h.slab();
