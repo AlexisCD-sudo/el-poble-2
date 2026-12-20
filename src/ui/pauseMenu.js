@@ -8,7 +8,7 @@
 // Seccions: Inventari, Documents, Mapa, Controls, So (si hi ha àudio), Guardar, Carregar + «Tornar al joc». Tot el text és en català.
 // =====================================================================
 import { SYMBOL_BITMAPS } from '../world/cryptSymbols.js';
-import { inventorySummary, NO_DOCUMENTS_TEXT, NO_SAVE_TEXT } from './menuModel.js';
+import { inventorySummary, collectibleSummary, NO_DOCUMENTS_TEXT, NO_SAVE_TEXT } from './menuModel.js';
 import { mapSize, MAP_SCALE } from './mapView.js';
 import { formatSavedAt } from '../game/saveGame.js';
 import { FONT_PIXEL, TEXT_MIN, PIXEL_GRID, COLORS, createArrow } from './theme.js';   // Fase K: tipografia interior (Pixelify Sans)
@@ -16,7 +16,7 @@ import { CONTROLS } from './titleScreen.js';
 
 export const TABS = [['inventari', 'Inventari'], ['documents', 'Documents'], ['mapa', 'Mapa'], ['controls', 'Controls'], ['guardar', 'Guardar'], ['carregar', 'Carregar']];
 
-const DEFAULT_HINT = 'Esc - tornar al joc';
+const DEFAULT_HINT = 'P o Esc - tornar al joc';
 const FONT = FONT_PIXEL; const BIG = PIXEL_GRID; const SMALL = TEXT_MIN;   // mida base i mida mínima de la interfície
 const INK = '#1d1b17';   // tinta fosca: només per als símbols dibuixats sobre el paper dels documents
 const MATERIAL_COLOR = { bronze: '#a47b3f', iron: '#6a6e7a', blackIron: '#34343c' };
@@ -39,7 +39,8 @@ const CSS = `
 .fv-key { display: flex; gap: 14px; align-items: center; padding: 10px 12px; margin-bottom: 10px; border: 1px solid #34343a; background: #101013; }
 .fv-key.fv-locked { border-style: dashed; opacity: 0.6; background: #0c0c0e; }
 .fv-key canvas { image-rendering: pixelated; flex: none; background: #17171a; border: 1px solid #2a2a2e; }
-.fv-key > div:nth-child(2) { flex: 1; min-width: 0; }
+.fv-key > div:nth-child(2), .fv-key.fv-obj > div:first-child { flex: 1; min-width: 0; }
+.fv-key.fv-obj .fv-tag { flex: none; align-self: center; }
 .fv-key-name { font-family: ${FONT}; font-size: ${BIG}px; font-weight: normal; letter-spacing: 0.02em; line-height: 1.1; color: ${COLORS.bone}; }
 .fv-key-desc { font-size: ${SMALL}px; margin-top: 3px; line-height: 1.25; color: ${COLORS.boneDim}; }
 .fv-tag { margin-left: auto; font-size: ${SMALL}px; font-weight: normal; letter-spacing: 0.08em; line-height: 1; padding: 5px 9px; border: 1px solid #44444a; color: ${COLORS.boneDim}; white-space: nowrap; }
@@ -133,6 +134,7 @@ export function createPauseMenu({ model, actions, drawMap, parent = document.bod
   function renderInventory() {
     const entries = model.getInventory();
     header('Inventari', inventorySummary(entries));
+    content.appendChild(el('h3', 'fv-sub', 'Claus'));
     for (const e of entries) {
       const row = el('div', `fv-key${e.collected ? '' : ' fv-locked'}`); row.dataset.key = e.id; row.dataset.collected = String(e.collected);
       row.appendChild(keyIcon(e));
@@ -141,6 +143,16 @@ export function createPauseMenu({ model, actions, drawMap, parent = document.bod
       content.appendChild(row);
     }
     content.appendChild(el('p', 'fv-p', 'Les claus no es poden fer servir des d\'aquest menú: cal portar-les davant del seu pany.'));
+    const objs = model.getCollectibles ? model.getCollectibles() : [];
+    if (objs.length) {   // Fase Z3: objectes de la gent del poble (separats de les claus)
+      content.appendChild(el('h3', 'fv-sub', `Objectes · ${collectibleSummary(objs)}`));
+      for (const o of objs) {
+        const row = el('div', `fv-key fv-obj${o.collected ? '' : ' fv-locked'}`); row.dataset.object = o.id; row.dataset.collected = String(o.collected);
+        const info = el('div'); info.appendChild(el('div', 'fv-key-name', o.name)); info.appendChild(el('div', 'fv-key-desc', o.description));
+        row.appendChild(info); row.appendChild(el('div', `fv-tag${o.collected ? ' fv-got' : ''}`, o.collected ? 'TROBAT' : 'PER TROBAR'));
+        content.appendChild(row);
+      }
+    }
   }
   function renderDocuments() {
     const docs = model.getDocuments();

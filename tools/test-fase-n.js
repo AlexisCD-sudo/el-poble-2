@@ -113,7 +113,7 @@ test('C7 integració: material paper_* amb alphaTest i dues cares; narrativePape
   expect(/function narrativePaperPlain\(b, d\)/.test(V) && /return narrativePaperPlain\(b, d\);/.test(V), 'versió plana'); for (const s of ["'paper_note', 0.2, 0.27", "'paper_letter', 0.2, 0.27, 0.06, 0.007, 0.03", "'paper_mayor', 0.24, 0.32, 0, 0.006, 0.02", "'paper_copy', 0.18, 0.24", "'paper_register', 0.23, 0.24, -0.122, 0.02"]) expect(V.includes(s), `mida/posició: ${s}`);
 });
 test('C8 NO es canvia cap text, pista, document ni interfície: narrativeDocs, documents, noteView i la resta d\'UI idèntics; els papers no depenen dels símbols dels puzles', () => {
-  const H = { '../src/world/narrativeDocs.js': '2cd89e581fd968c6', '../src/player/documents.js': '61ec408ec513ee4a', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': 'ccf8194ec265c64a', '../src/ui/menuModel.js': 'eac40b62604122d9' };
+  const H = { '../src/world/narrativeDocs.js': 'b34da576f00cfbf2', '../src/player/documents.js': '61ec408ec513ee4a', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': '3fb05d1df09f7596', '../src/ui/menuModel.js': 'b02419f628512c5b' };
   for (const [f, h] of Object.entries(H)) expect(sha(f) === h, `${f} ha canviat`); expect(!/cryptSymbols|SYMBOL_BITMAPS/.test(read('../src/world/materialArt.js')), 'símbols de puzle als papers');
 });
 

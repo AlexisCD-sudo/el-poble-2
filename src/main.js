@@ -1,6 +1,6 @@
 
 import * as THREE from 'three';
-import { buildVillage, createGroundGeometry } from './world/village.js';
+import { buildVillage, createGroundGeometry, cabinetFrame } from './world/village.js'; import { COLLECTIBLES } from './world/collectiblesData.js'; import { createCollectibles } from './player/collectibles.js'; import { buildCollectibles } from './world/collectiblesVisual.js';   // Fase Z3: col·leccionables
 import { buildColliders, movePlayer, createMoveResult, makeCollider } from './player/collisions.js';
 import { createSwingDoor } from './player/doors.js';
 import { createGameplay, KEY_DESCRIPTIONS } from './player/puzzle.js';
@@ -14,7 +14,7 @@ import { createMausoleum } from './player/mausoleum.js'; // Fase E: mausoleu (po
 import { MAUSOLEUM, SLAB_PUZZLE } from './world/mausoleumData.js';
 import { installResponsiveUI } from './ui/responsiveUI.js';
 import { createTouchControls, isTouchDevice, TOUCH } from './input/touchControls.js';
-import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { createFinale } from './player/finale.js'; import { createGardenPuzzle } from './player/gardenPuzzle.js'; import { createWhispers } from './audio/whispers.js'; import { createChamberUI } from './ui/chamberUI.js'; import { SCARE_AUDIO } from './world/gardenData.js'; import { createFinaleDirector, ladderTarget } from './player/finaleDirector.js'; import { gardenColliders, WELL_HOLE, MANHOLE_HOLE, FINALE_FILES } from './world/gardenData.js'; import { createSwing, createGardenAmbience } from './audio/gardenAmbience.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
+import { createBelfry } from './player/belfry.js'; import { createSewer } from './player/sewer.js'; import { createFinale } from './player/finale.js'; import { createGardenPuzzle } from './player/gardenPuzzle.js'; import { createWhispers } from './audio/whispers.js'; import { createChamberUI } from './ui/chamberUI.js'; import { SCARE_AUDIO } from './world/gardenData.js'; import { createFinaleDirector, ladderTarget, manholeTarget } from './player/finaleDirector.js'; import { gardenColliders, WELL_HOLE, MANHOLE_HOLE, FINALE_FILES } from './world/gardenData.js'; import { createSwing, createGardenAmbience } from './audio/gardenAmbience.js'; import { SEWER_LIGHT_POINTS } from './world/sewerData.js'; // Fase F: campanar (porta amb KEY-BELLS, escala de cargol, tres campanes); Fase R: clavegueres
 import { BELFRY, belfryLightPlan } from './world/belfryData.js';
 import { createCemeteryGate } from './player/cemeteryGate.js'; // Fase D.4: reixa del cementiri (s'obre amb KEY-C)
 import { computeRenderSize } from './render/viewport.js'; import { createNoteView, createReadView } from './ui/noteView.js'; import { createSewerMapNote } from './ui/sewerMapNote.js'; import { createGamepad } from './input/gamepad.js'; import { withNarrativeOverrides } from './world/narrativeOverrides.js';
@@ -29,7 +29,7 @@ import { createDocuments, documentDefs, DOCUMENT_IDS, NARRATIVE_DOCS } from './p
 import { buildMapData, createMapProgress, buildMapModel } from './world/mapData.js';
 import { drawMap } from './ui/mapView.js';
 import { createPauseMenu } from './ui/pauseMenu.js';
-import { inventoryEntries, documentEntries, NO_SAVE_TEXT } from './ui/menuModel.js';
+import { inventoryEntries, documentEntries, collectibleEntries, NO_SAVE_TEXT } from './ui/menuModel.js';
 import * as LAYOUT_ALL from './world/layout.js';
 
 // -----------------------------------------------------
@@ -727,9 +727,22 @@ function requestLock() {
 
 // Aquest esdeveniment salta quan el ratolí es captura o s'allibera. ESC amb el ratolí capturat NOMÉS el desactiva (el navegador no
 // envia cap `keydown`): per això la pausa neix aquí (Fase D.3.1). Mentre hi ha pausa, el joc no avança (vegeu animate()).
+// Fase Z3.2: el menú de pausa només s'obre amb P o ESC. Si el navegador allibera el ratolí perquè la finestra perd el focus (volum,
+// brillantor, una altra aplicació…), el joc es congela però NO s'obre el menú: un clic (o P) el reprèn.
+let lastBlurAt = -Infinity; let softPause = false;
+window.addEventListener('blur', () => { lastBlurAt = performance.now(); });
+const softHint = document.createElement('div');
+softHint.textContent = 'Joc aturat. Fes clic o prem P per continuar.';
+softHint.style.cssText = `position:fixed;left:50%;bottom:8%;transform:translateX(-50%);padding:8px 16px;background:rgba(0,0,0,.7);color:#cbbf9f;font-family:${FONT_PIXEL};font-size:${TEXT_MIN}px;z-index:20;display:none;pointer-events:none`;
+document.body.appendChild(softHint);
+function lostByFocus() { return !touchMode && pause.started && !pKeyExit && (!document.hasFocus() || document.visibilityState === 'hidden' || performance.now() - lastBlurAt < 600); }
+let pKeyExit = false;
+document.addEventListener('mousedown', () => { if (softPause && !touchMode) { try { pause.resume(); } catch (e) { /* cal un altre clic */ } } });
 document.addEventListener('pointerlockchange', () => applyLock(document.pointerLockElement === renderer.domElement));
 function applyLock(locked) {
   pause.onLockChange(locked);
+  if (locked) { softPause = false; softHint.style.display = 'none'; }
+  const soft = !locked && lostByFocus(); pKeyExit = false;
   if (locked) { audioEngine.unlock(); audio.onResume(); } else { audio.onPause(); gameplay.reader.close(); }   // Fase G: l'àudio es crea amb el clic i se suspèn en pausa
   if (!locked) leaveSlabMode(true);   // Fase E: en pausa el tauler es tanca a l'instant (l'estat de les lloses es manté)
   if (locked) {
@@ -738,7 +751,8 @@ function applyLock(locked) {
     // Si sortim, esborrem les tecles premudes i la velocitat perquè el jugador no segueixi caminant sol.
     for (const key in keys) keys[key] = false;
     velocity.set(0, 0, 0);
-    if (pause.started) { overlay.style.display = 'none'; pauseMenu.show(); } else overlay.style.display = 'flex';
+    if (soft) { softPause = true; overlay.style.display = 'none'; pauseMenu.hide(); softHint.style.display = 'block'; }
+    else if (pause.started) { overlay.style.display = 'none'; pauseMenu.show(); } else overlay.style.display = 'flex';
   }
 }
 
@@ -765,6 +779,11 @@ function setKey(code, pressed) {
 document.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') { // només arriba amb el ratolí lliure (menú de pausa obert): reprèn la partida
     if (pause.paused && !e.repeat) pause.onEscape();
+    return;
+  }
+  if (e.code === 'KeyP' && !e.repeat && pause.started && !chamUI.isOpen) {   // Fase Z3.2: P obre i tanca el menú de pausa (com ESC); P compta com a gest de l'usuari i el navegador sí deixa recuperar el ratolí
+    if (isLocked()) { pKeyExit = true; if (touchMode) applyLock(false); else document.exitPointerLock(); }
+    else if (pause.paused || softPause) pause.resume();
     return;
   }
   if (slab.state !== 'off' && isLocked()) {   // Fase E: mode tauler
@@ -817,6 +836,7 @@ document.addEventListener('mousemove', (e) => {
 // -----------------------------------------------------
 // 10. MOVIMENT
 // -----------------------------------------------------
+let playSeconds = 0;                         // Fase Z3: temps de partida (s) per a les estadístiques del final (es desa amb la partida)
 let gameTime = 0;                            // segons de joc (no avança en pausa)
 const velocity = new THREE.Vector3();        // Velocitat actual (suavitzada)
 const targetVelocity = new THREE.Vector3();  // Velocitat que volem aconseguir
@@ -827,7 +847,7 @@ function updateHud() { // indicació d'E, missatge i inventari
   const locked = isLocked();
   const hintText = locked && slab.state === 'on' ? (mausoleum.puzzle.solved ? '' : 'Arrossega les lloses al forat - R - reiniciar - E - sortir') : locked && slab.state !== 'off' ? '' : locked ? (gameplay.prompt || gameplay.hint(camera.position.x, camera.position.z)) : ''; // sense objectiu: indicació discreta de l'altar (D.3)
   if (doorHint.textContent !== hintText) { doorHint.textContent = hintText; doorHint.style.display = hintText ? 'block' : 'none'; }
-  const msgText = gameplay.message || sewer.message || cabinets.message || gardenPuzzle.message;
+  const msgText = gameplay.message || sewer.message || collectibles.message || cabinets.message || gardenPuzzle.message;
   if (messageBox.textContent !== msgText) { messageBox.textContent = msgText; messageBox.style.display = msgText ? 'block' : 'none'; }
   const inv = gameplay.inventory.list();
   const invText = inv.length ? `Inventari - ${inv.map((i) => i.name).join(' · ')}   (${inv.length}/${KEYS.length + 1 + (gameplay.inventory.has(MAUSOLEUM.key.id) ? 1 : 0)} claus)` : '';
@@ -921,6 +941,7 @@ const saveDefs = {
   documentIds: documents.knownIds(), noteDocumentId: DOCUMENT_IDS.symbolNote, zoneIds: mapData.zones.map((z) => z.id),
   levelSplit: FLOORS.levelSplit, levelSplitDown: CRYPT_FLOORS.levelSplitDown, mapLimit: MAP_LIMIT, CEM_AREA,
   MAUSOLEUM, SLAB_PUZZLE,   // Fase E
+  collectibleIds: COLLECTIBLES.map((c) => c.id),   // Fase Z3
   BELFRY, SEWER: sewer.saveDefs,   // Fase F; Fase R (clavegueres)
 };
 let storage = null;
@@ -939,7 +960,7 @@ function trackProgress() { // documents descoberts i zones del mapa (cada fotogr
   if (gameplay.crypt && gameplay.crypt.note.seen()) documents.discover(DOCUMENT_IDS.symbolNote);
   mapProgress.update(camera.position.x, camera.position.z, playerLevel, mapFlags());
 }
-const saveCtx = () => ({ gameplay: sewer.saveView(gameplay), getPose, setPose, documents, mapProgress, colliders, radius: PLAYER_RADIUS, mapLimit: MAP_LIMIT, afterRestore: () => { cryptAccess.sync(gameplay.secretDoor.state); leaveSlabMode(true); slab.anim = null; } });
+const saveCtx = () => ({ extras: { snapshot: () => ({ collectibles: collectibles.snapshot(), playSeconds: Math.round(playSeconds) }), restore: (x) => { collectibles.restore(x.collectibles); collectView.setAllVisible(collectibles.snapshot()); playSeconds = x.playSeconds; } }, gameplay: sewer.saveView(gameplay), getPose, setPose, documents, mapProgress, colliders, radius: PLAYER_RADIUS, mapLimit: MAP_LIMIT, afterRestore: () => { cryptAccess.sync(gameplay.secretDoor.state); leaveSlabMode(true); slab.anim = null; } });
 
 // Després de carregar: la geometria, la llum i el HUD es posen al dia sense fer avançar el temps de joc.
 function refreshWorld() {
@@ -971,6 +992,7 @@ const pauseMenu = createPauseMenu({
   drawMap,
   model: {
     getInventory: () => inventoryEntries({ KEYS, CRYPT, MAUSOLEUM, keyDescription: (k) => KEY_DESCRIPTIONS[k.material] }, gameplay.inventory.list().map((i) => i.id)),
+    getCollectibles: () => collectibleEntries(COLLECTIBLES, collectibles.snapshot()),   // Fase Z3.2: objectes a l'inventari
     getDocuments: () => documentEntries(documents.list()),
     getMap: () => { trackProgress(); return buildMapModel(mapData, mapProgress, getPose(), mapFlags()); },
     audio: { get: (c) => audioEngine.getStep(c), set: (c, v) => { audioEngine.setStep(c, v); if (c === 'sfx') audio.sfx.step('stone', 1); } },   // Fase G: pestanya «So»
@@ -983,9 +1005,11 @@ const audio = createAudioSystem({   // Fase G: ambients, passos, sons d'interacc
   engine: audioEngine, cryptSounds, samples, game: gameplay, secretKeys: SECRET_DOOR.slots.map((q) => q.key), containerKinds: Object.fromEntries(KEYS.map((k) => [k.container, k.reveal])),
   classifier: createZoneClassifier({ zones: mapData.zones, mausoleum: MAUSOLEUM, belfry: BELFRY }),
   flags: () => ({ slabOn: slab.state !== 'off', mauSolved: mausoleum.puzzle.solved, mauSecret: mausoleum.secretOpen(), bells: belfry.solved, sd: gameplay.secretDoor.state === 'open', crypt: gameplay.crypt.puzzle.solved() }),
-}); const wardrobe = createWardrobe({ samples, sfx: audio.sfx, ui: village.wardrobe }); gameplay.targets.push(wardrobe.target); const cabinets = createCabinets({ furniture: FURNITURE, sfx: audio.sfx }); gameplay.targets.push(...cabinets.targets); const drips = createDrips(); const finale = createFinale(); const forcePose = (p) => { camera.position.set(p.x, p.eyeY, p.z); eyeY = p.eyeY; feetY = p.feetY; playerLevel = p.level; yaw = p.yaw; pitch = p.pitch; velocity.set(0, 0, 0); belfry.setPlayerY(feetY); }; colliders.push(...gardenColliders(makeCollider)); gameplay.targets.push(ladderTarget(finale, getPose)); const gardenPuzzle = createGardenPuzzle({ sfx: audio.sfx, sounds: cryptSounds, colliders }); gameplay.targets.push(...gardenPuzzle.targets); sewer.setExtra(gardenPuzzle); const chamUI = createChamberUI({ puzzle: gardenPuzzle, read: () => ({ x: camera.position.x, z: camera.position.z, feetY, eyeY, level: playerLevel, yaw, pitch }), force: forcePose, message: () => gardenPuzzle.message }); sewer.setBusy(() => finale.busy || gardenPuzzle.busy || chamUI.isOpen); const finaleDir = createFinaleDirector({ finale, garden: village.garden, swing: createSwing(), ambience: createGardenAmbience(), flashlight, light: cryptVisual.light, sounds: cryptSounds, fsamples, sewer, read: () => ({ x: camera.position.x, z: camera.position.z, feetY, yaw, pitch, villageVisible: village.root.visible }), force: forcePose });   // Fase T: seqüència final, pou i jardí   // Fase P: armari del susto (pis de dalt de la casa C); Fase S: armaris obribles
+}); const wardrobe = createWardrobe({ samples, sfx: audio.sfx, ui: village.wardrobe }); gameplay.targets.push(wardrobe.target); let collectibles = null; const cabinets = createCabinets({ furniture: FURNITURE, sfx: audio.sfx, isEmpty: (id) => !(collectibles && COLLECTIBLES.some((c) => c.cabinet === id && !collectibles.isFound(c.id))) }); gameplay.targets.push(...cabinets.targets);   // Z3: «Està buit» només si no hi ha cap objecte
+const collectView = buildCollectibles({ defs: COLLECTIBLES, furniture: FURNITURE, cabinetFrame }); scene.add(collectView.group);   // Fase Z3: objectes amagats (armaris, racons)
+collectibles = createCollectibles({ defs: COLLECTIBLES, cabinetPoint: (id) => cabinets.targets.find((t) => t.id === `CAB-OPEN-${id}`), isCabinetOpen: (id) => cabinets.isOpen(id), onFound: (c) => collectView.setFound(c.id) }); gameplay.targets.push(...collectibles.targets); const drips = createDrips(); const finale = createFinale(); const forcePose = (p) => { camera.position.set(p.x, p.eyeY, p.z); eyeY = p.eyeY; feetY = p.feetY; playerLevel = p.level; yaw = p.yaw; pitch = p.pitch; velocity.set(0, 0, 0); belfry.setPlayerY(feetY); }; colliders.push(...gardenColliders(makeCollider)); gameplay.targets.push(ladderTarget(finale, getPose)); gameplay.targets.push(manholeTarget(finale, getPose)); const gardenPuzzle = createGardenPuzzle({ sfx: audio.sfx, sounds: cryptSounds, colliders }); gameplay.targets.push(...gardenPuzzle.targets); sewer.setExtra(gardenPuzzle); const chamUI = createChamberUI({ puzzle: gardenPuzzle, read: () => ({ x: camera.position.x, z: camera.position.z, feetY, eyeY, level: playerLevel, yaw, pitch }), force: forcePose, message: () => gardenPuzzle.message, getStats: () => ({ seconds: playSeconds, collectibles: [collectibles.count(), collectibles.total()], documents: [documents.count(), documents.knownIds().length] }) }); sewer.setBusy(() => finale.busy || gardenPuzzle.busy || chamUI.isOpen); const finaleDir = createFinaleDirector({ finale, garden: village.garden, swing: createSwing(), ambience: createGardenAmbience(), flashlight, light: cryptVisual.light, sounds: cryptSounds, fsamples, sewer, read: () => ({ x: camera.position.x, z: camera.position.z, feetY, yaw, pitch, villageVisible: village.root.visible }), force: forcePose });   // Fase T: seqüència final, pou i jardí   // Fase P: armari del susto (pis de dalt de la casa C); Fase S: armaris obribles
 // Eina de depuració per a proves en navegador (consola: window.__forgottenVillage); el joc no la fa servir
-window.__forgottenVillage = { audio, pause, documents, mausoleum, belfry, slab, getPose, setPose, refreshWorld, doSave, doLoad, gameplay, mapProgress, get gameTime() { return gameTime; } };
+window.__forgottenVillage = { chamUI, collectibles, cabinets, collectView, audio, pause, documents, mausoleum, belfry, slab, getPose, setPose, refreshWorld, doSave, doLoad, gameplay, mapProgress, get gameTime() { return gameTime; } };
 
 // -----------------------------------------------------
 // 11. REDIMENSIONAT DE LA FINESTRA
@@ -1014,7 +1038,7 @@ function animate() {
   const gdt = pause.started ? pause.gameDt(dt) : dt; // abans del primer clic el món «respira» (el jugador no es pot moure)
   if (gdt > 0) {
     updatePlayer(gdt);
-    audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' }); wardrobe.update(gdt, { x: camera.position.x, z: camera.position.z, level: playerLevel }); village.wardrobe.setOpen(wardrobe.progress); cabinets.update(gdt); if (drips.update(gdt, feetY < SEWER_DRIP_Y)) cryptSounds.play('drip'); { const w = whispers.update(gdt, feetY < SEWER_DRIP_Y && !finale.busy); if (w) fsamples.play('whispers', w); } for (const id of cabinets.ids) village.cabinets.setOpen(id, cabinets.progress(id));
+    audio.update(gdt, { x: camera.position.x, z: camera.position.z, feetY, level: playerLevel, walking: slab.state === 'off' }); wardrobe.update(gdt, { x: camera.position.x, z: camera.position.z, level: playerLevel }); village.wardrobe.setOpen(wardrobe.progress); cabinets.update(gdt); collectibles.update(gdt); collectView.update(gameTime); playSeconds += pause.started ? gdt : 0; if (drips.update(gdt, feetY < SEWER_DRIP_Y)) cryptSounds.play('drip'); { const w = whispers.update(gdt, feetY < SEWER_DRIP_Y && !finale.busy); if (w) fsamples.play('whispers', w); } for (const id of cabinets.ids) village.cabinets.setOpen(id, cabinets.progress(id));
     sky.update(gdt, camera, gameTime); // el cel segueix la càmera (després de moure-la)
   }
   flashlight.update(); renderer.render(scene, camera);   // Fase N: el feix segueix la càmera d'aquest fotograma

@@ -44,12 +44,14 @@ export function undergroundView(feetY, px, pz, def) {
   const sh = def.shaft.outer;
   const inShaft = px >= sh.xMin && px <= sh.xMax && pz >= sh.zMin && pz <= sh.zMax;
   const near = Math.hypot(Math.max(0, sh.xMin - px, px - sh.xMax), Math.max(0, sh.zMin - pz, pz - sh.zMax)) <= 14;
+  // Fase Z3: des de l'antecambra (i alineat amb el pas cap a la gran sala) es veu l'escala cap amunt: el poble s'ha de dibuixar o es veuria el cel
+  const inView = (Math.abs(px) <= 2.6 && pz >= -30.4 && pz <= sh.zMax) || (Math.abs(px) <= 1.0 && pz >= -35.7 && pz <= sh.zMax);
   return {
     depth: t,
     hemi: a.hemiSurface + (a.hemiDeep - a.hemiSurface) * t,
     moon: a.moonSurface + (a.moonDeep - a.moonSurface) * t,
     fogNear: null, fogFar: null, fogT: t, fogNearDeep: a.fogNearDeep, fogFarDeep: a.fogFarDeep, fogColorDeep: a.fogColorDeep,
-    villageVisible: !(feetY < -1.6),          // el poble no es dibuixa quan ets ben a sota (només es veu el pou i la cripta)
+    villageVisible: !(feetY < -1.6) || inShaft || inView,   // Fase Z3: dins el pou de l'escala el poble (l'interior de l'església) sempre es dibuixa: abans, en pujar, es veia el cel estrellat fins a y = −1,6          // el poble no es dibuixa quan ets ben a sota (només es veu el pou i la cripta)
     interiorVisible: feetY < -0.3 || near,    // l'interior de la cripta només es dibuixa si baixes o ets a ≤ 14 m del pou (nau de l'església)
     lightOn: feetY < 0.3 && inShaft || feetY < -0.3,
   };

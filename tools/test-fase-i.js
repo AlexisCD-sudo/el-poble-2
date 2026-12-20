@@ -17,13 +17,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let pass = 0; let fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FALLA:', m); } };
-const SPEC = {
- "1": "El rector m’ha tornat a demanar que no faci sonar les tres campanes seguides. Diu que, si cal avisar el poble, n’hi ha prou amb tocar la més gran. No m’ha volgut explicar per què. Ahir, poc després de mitjanit, vaig sentir tres repics que venien del campanar. Jo era a casa i la clau la duia a la butxaca. M’hi he acostat i he trobat la porta tancada, tal com l’havia deixada. Potser ha estat el vent.",
- "2": "Fill meu,\n\nSi demà encara no has tornat, no sortiré a buscar-te de nit. Tancaré portes i finestres quan toquin les nou, com fan gairebé tots els veïns. D’ençà que en Miquel va desaparèixer, ningú no vol parlar del que va passar prop de l’església. Alguns diuen que ha marxat; d’altres, que el van veure entrar al cementiri. Jo només sé que la seva habitació continua tal com la va deixar.\n\nNo sé si tornaràs. Si ho fas, vine de dia. Cada dia que passa estic més convençuda que les campanes estan maleïdes. No t’aturis mai, fill.\n\nUna abraçada,\nMare",
- "3": "He tornat a revisar les anotacions que em va deixar el meu predecessor. L’ordre de les tres campanes no és cap costum religiós, tal com sempre he explicat als feligresos. És una instrucció que s’ha transmès entre rectors i campaners, i que ningú no hauria d’haver oblidat.\n\nLa nit que van desaparèixer els germans Roca, algú va tocar les campanes seguint l’ordre equivocat. No sé si això hi té cap relació. El que sí que sé és que l’endemà la porta de la cripta era oberta i que l’alcalde em va demanar que no en parlés mai més.\n\nNo puc continuar protegint el silenci dels altres si això posa en perill els que encara viuen aquí.",
- "4": "No s’han de fer més anotacions sobre aquests casos. Parlat amb el rector. A partir d’ara, qualsevol consulta s’ha d’adreçar a l’alcalde.",
- "5": "Tres sons indiquen el camí. No els feu parlar fora del seu ordre. La primera obre el record; la segona desperta allò que dorm; la tercera torna a tancar el pas. Qui no respecti la seqüència haurà d’assumir el que vingui després.",
- "6": "Demà marxaran les darreres famílies. He signat els papers que tanquen l’escola i l’ajuntament, i he demanat que ningú no torni a viure aquí. No és només per la manca de feina ni perquè el camí s’hagi fet impracticable. Tots sabem què va passar aquella nit, encara que cadascú n’expliqui una versió diferent.\n\nEl rector vol que les campanes quedin en silenci. Jo crec que no n’hi ha prou amb això. La porta de la cripta ha de continuar tancada i ningú no ha de buscar la clau. Si algú arriba al poble d’aquí a molts anys, espero que entengui que no tot el que està amagat necessita ser descobert.\n\nHe deixat aquesta carta perquè no vull que consti que vam marxar sense motiu. Però tampoc no puc escriure tota la veritat."
+const SPEC = { // Fase Z3.3: textos editats i aprovats per l'usuari (20/12/2026)
+ "1": "Avui el rector m’ha prohibit tocar les tres campanes seguides. Diu que, per avisar el poble, només cal tocar la gran. No m’ha dit per què. Ahir, passada la mitjanit, vaig sentir tres repics al campanar. Vaig pujar-hi i la porta era tancada, i la clau era a la meva butxaca. Algú toca les campanes de nit.\n\nPere, el campaner",
+ "2": "Fill meu,\n\nAhir van tancar el camí. Ningú no pot entrar al poble i ningú no en pot sortir. En Pau va desaparèixer fa tres nits, i avui la Marta ja no era a casa.\n\nNo sé què passa en aquest poble. Només sé que tinc por.\n\nMare",
+ "3": "Han desaparegut set persones en dos anys. Algunes han mort de cop, sense cap causa. El poble té por, i l’alcalde ha ordenat que ningú no entri ni surti.\n\nEl meu predecessor em va deixar escrit que les tres campanes han de sonar en un ordre precís. No és cap costum religiós. La nit que van desaparèixer els germans de Can Carbó, algú les va tocar en l’ordre equivocat. L’endemà, la porta de la cripta era oberta.\n\nCada vegada som menys.",
+ "4": "No s’han de fer més anotacions. Qualsevol consulta s’ha d’adreçar a l’alcalde.",
+ "5": "La campana no va a missa, però a tots avisa.",
+ "6": "Ja gairebé no queda ningú al poble. Fa anys que hi passen coses estranyes: persones que desapareixen i morts que ningú no entén. Per això vam tancar el camí, i ningú no ha pogut entrar ni sortir.\n\nDesprés, per por, vam posar panys a totes les portes i en vam amagar les claus. Vam fer portes secretes perquè ningú no pogués fugir. Potser ara ho faríem diferent.\n\nQui llegeixi això, que surti sí o sí. Si et quedes a dins, desapareixes.",
 };
 const D = (id) => NARRATIVE_DOCS.find((d) => d.id === id);
 
@@ -33,10 +33,10 @@ const D = (id) => NARRATIVE_DOCS.find((d) => d.id === id);
   const map = { 1: 'doc-campaner', 2: 'doc-mare', 3: 'doc-rector', 5: 'doc-inscripcio', 6: 'doc-alcalde' };
   for (const [n, id] of Object.entries(map)) ok(D(id).text === SPEC[n], `A3.${n} el text del document ${n} és EXACTAMENT el de l'especificació`);
   const r = D('doc-registre');
-  ok(JSON.stringify(r.entries) === JSON.stringify(['04/02/1916', '17/10/1918', '09/06/1920', '21/11/1922']), 'A4 el registre mostra les quatre dates exactes');
+  ok(JSON.stringify(r.entries) === JSON.stringify(['04/02/1916 - Sibil·la Aldaira', '17/10/1918', '09/06/1920', '21/11/1922']), 'A4 el registre mostra les quatre dates exactes');
   ok(r.margin === SPEC[4], 'A5 l\'anotació al marge és exacta');
   ok(narrativeText(r).includes(SPEC[4]) && ['04/02/1916', '17/10/1918', '09/06/1920', '21/11/1922'].every((x) => narrativeText(r).includes(x)), 'A6 el text del registre (menú de pausa) té dates i marge');
-  ok(!/[A-ZÀ-Ú][a-zà-ú]+ [A-ZÀ-Ú][a-zà-ú]+/.test(narrativeText(r).replace(SPEC[4], '').replace(r.marginLabel, '')), 'A7 el registre no inventa noms ni detalls de persones');
+  ok(!/[A-ZÀ-Ú][a-zà-ú]+ [A-ZÀ-Ú][a-zà-ú]+/.test(narrativeText(r).replace(SPEC[4], '').replace(r.marginLabel, '').replace('Sibil·la Aldaira', '')), 'A7 el registre no inventa noms ni detalls de persones');
   const dates = { 'doc-campaner': '14 de febrer de 1911', 'doc-mare': '3 de novembre de 1912', 'doc-rector': '27 de desembre de 1913', 'doc-alcalde': '30 de gener de 1924' };
   for (const [id, dt] of Object.entries(dates)) ok(D(id).date === dt, `A8 data de ${id}`);
   ok(/1916 i 1922/.test(r.date) && /1921/.test(D('doc-inscripcio').date), 'A9 període del registre (1916–1922) i any de la còpia (1921)');

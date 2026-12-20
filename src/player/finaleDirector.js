@@ -21,6 +21,17 @@ export function ladderTarget(finale, getPose) {
   };
 }
 
+// Fase Z: la tapa oberta del jardí deixa tornar a baixar a les clavegueres (per explorar o recollir el que s'hagi oblidat); a baix l'escala torna a servir per pujar.
+export function manholeTarget(finale, getPose) {
+  const sc = Math.cos((DOOR_INTERACTION.coneDeg / 2) * Math.PI / 180);
+  return {
+    id: 'GAR-MANHOLE-DOWN', x: MANHOLE.x, z: MANHOLE.z, range: 2.3, facing: 0.35, priority: 0.3, nearFree: 1.6,
+    spatial: { maxDistance: 2.3, coneCos: sc, level: 0, baseY: 0, maxDy: 0.6 },
+    enabled: () => finale.phase === 'done', prompt: () => FINALE_TEXT.descend,
+    use() { const p = getPose(); finale.startDescend(p.x, p.z, p.yaw, p.pitch); return { action: 'manhole' }; },
+  };
+}
+
 // deps: { finale, garden, swing, ambience, flashlight, light, sounds, sewer, read(), force(pose), doc? }
 export function createFinaleDirector(deps) {
   const { finale, garden, swing, ambience, flashlight, light, sounds, sewer, read, force } = deps;
@@ -61,7 +72,7 @@ export function createFinaleDirector(deps) {
     if (garden) { garden.setFinale(out.show, out.fill); garden.setVisible(s.villageVisible || out.shaft); }
     cues(dt, out);
     for (const ev of out.events) {
-      if (ev.type === 'rung') play('rung', 0.8);
+      if (ev.type === 'rung') play('rung', 0.8);   // (també a la baixada)
       else if (ev.type === 'ready') sewer.setFinaleSeen(true);
     }
     // gronxador + ambient del jardí (només si el jugador és a la superfície del jardí; la distància regula el volum)
@@ -81,7 +92,7 @@ export function createFinaleDirector(deps) {
       try { frame(dt); }
       catch (e) {
         lastErr = e; const was = finale.phase; finale.abort(); neutral();
-        try { if (was === 'climb') force({ x: MANHOLE.exit.x, z: MANHOLE.exit.z, eyeY: 1.7, feetY: 0, yaw: MANHOLE.exit.yaw, pitch: MANHOLE.exit.pitch, level: 0 }); } catch (e2) { /* res més a fer */ }
+        try { if (was === 'descend') force({ x: FINALE.climbStart.x, z: FINALE.climbStart.z, eyeY: FINALE.floorY + 1.7, feetY: FINALE.floorY, yaw: FINALE.climbStart.yaw, pitch: 0, level: -1 }); if (was === 'climb') force({ x: MANHOLE.exit.x, z: MANHOLE.exit.z, eyeY: 1.7, feetY: 0, yaw: MANHOLE.exit.yaw, pitch: MANHOLE.exit.pitch, level: 0 }); } catch (e2) { /* res més a fer */ }
         if (typeof console !== 'undefined') console.error('Fase T (seqüència final):', e);
       }
     },

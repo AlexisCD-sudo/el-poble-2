@@ -351,7 +351,7 @@ console.log('\n8. Llum i atmosfera soterrània (matemàtiques)');
 // =====================================================================
 test('undergroundView: a fora tot igual que abans (hemi 1,5, lluna 1,2, boira base); a sota llum ambient baixa però més clara (D.4: 0,5–0,9), sense lluna i poble amagat', () => {
   const a = undergroundView(0, 0, -15, CRYPT); expect(near(a.hemi, 1.5) && near(a.moon, 1.2) && a.fogT === 0 && a.villageVisible && !a.lightOn, 'superfície');
-  const b = undergroundView(-3.2, 0, -30, CRYPT); expect(b.hemi <= 0.9 && b.hemi >= 0.5 && b.moon === 0 && b.fogT === 1 && !b.villageVisible && b.interiorVisible && b.lightOn, 'cripta');
+  const b = undergroundView(-3.2, -3.5, -33, CRYPT); expect(b.hemi <= 0.9 && b.hemi >= 0.5 && b.moon === 0 && b.fogT === 1 && !b.villageVisible && b.interiorVisible && b.lightOn, 'cripta');
   let prev = 2; for (let y = 0; y >= -3.2; y -= 0.1) { const v = undergroundView(y, 0, -24, CRYPT); expect(v.hemi <= prev + 1e-9, 'monòton'); prev = v.hemi; }
   const c = undergroundView(0, 10, 10, CRYPT); expect(!c.interiorVisible && !c.lightOn, 'l\'interior no es dibuixa des de fora');
   expect(undergroundView(0, 0, -15, CRYPT).interiorVisible, 'a la nau sí (es veu el pas del SD)');

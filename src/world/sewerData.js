@@ -129,7 +129,7 @@ export const SEWER_DOCS = [
     id: 'doc-fosser-carta', kind: 'letter', title: 'Carta d’un fosser', date: 'Sense data',
     source: 'Clavegueres, vora l’entrada',
     prompt: 'E - llegir la carta', closeDistance: 2.8,
-    text: 'Germà,\n\nQuan l’aigua va començar a pujar, el rector em va fer baixar per l’escala del campanar. Aquestes clavegueres són més velles que l’església, i les sales del fons, més velles que les clavegueres. Vaig desmuntar la roda del pany de la porta gran i la vaig partir en tres: una a cada sala, perquè ningú no hi arribés sense recórrer tot el camí.\n\nQui vulgui passar, que les busqui totes. I que tingui paciència: la porta no accepta qualsevol ordre.\n\nAl peu d’aquesta carta he dibuixat el camí, perquè no us perdeu pels corredors.\n\nQue Déu ens perdoni.\nEl fosser',
+    text: 'Companys,\n\nEl poble està tancat. La porta gran de la cripta només s’obre amb 3 engranatges amagats. Qui vulgui passar, els ha de buscar tots. He dibuixat la cripta al peu d’aquesta carta.\n\nQue Déu ens perdoni.\nEl fosser',
     support: { type: 'new', id: 'DOC-STAND-SEW1', style: 'stoneLedge', box: { xMin: -9.9, xMax: -9.1, zMin: -17.38, zMax: -17.1 }, top: SEWER.floorY + 0.95 },
     place: { x: -9.5, y: SEWER.floorY + 0.95, z: -17.26, rotY: Math.PI + 0.1 }, interact: { x: -9.5, z: -17.85, range: 1.7, facing: 0.3 },
   },
@@ -137,7 +137,7 @@ export const SEWER_DOCS = [
     id: 'doc-fosser-quadern', kind: 'notebook', title: 'Quadern del fosser', date: '9 de març de 1913',
     source: 'Clavegueres, sala de la porta',
     prompt: 'E - llegir el quadern', closeDistance: 2.8,
-    text: 'La porta té tres forats, i cada forat, un senyal gravat. M’ho van ensenyar d’una manera que no s’oblida: primer, allò que només es mostra de nit; després, allò que neteja; i al final, allò que tot ho consumeix.\n\nSi algú ho fa en un altre ordre, no es queixi si les rodes li tornen a les mans.',
+    text: 'La porta té tres forats, i cada forat té una mida diferent. M’ho van ensenyar d’una manera que no s’oblida: el petit obre pas al gran.\n\nSi algú ho fa en un altre ordre, dubto que pugui sortir d’aquest poble.',
     support: { type: 'new', id: 'DOC-STAND-SEW2', style: 'stoneLedge', box: { xMin: -42.9, xMax: -42.1, zMin: -23.0, zMax: -22.72 }, top: SEWER.floorY + 0.95 },
     place: { x: -42.5, y: SEWER.floorY + 0.95, z: -22.86, rotY: 0.08 }, interact: { x: -42.5, z: -22.2, range: 1.7, facing: 0.3 },
   },
@@ -147,7 +147,7 @@ export const SEWER_NOTE = {
   id: 'doc-fosser-nota', kind: 'note', title: 'Nota bruta', date: 'Sense data', dirty: true,
   source: 'Clavegueres, davant la reixa',
   prompt: 'E - llegir la nota', closeDistance: 2.4,
-  text: 'La reixa de la sala dels fossers no s’aixeca amb la mà. Té tres campanes dibuixades: han de sonar les tres, totes, les del campanar. Quan sonin, ho sentiràs aquí baix.\n\nPuja i toca-les.',
+  text: 'La reixa de la sala dels fossers no s’aixeca amb la mà. Té tres campanes dibuixades: han de sonar les tres i el campaner ja fa temps que no hi és.\n\nNo ho diguis a la gent del poble.',
   place: { x: -32.0, y: SEWER.floorY + 0.012, z: -20.25, rotY: 0.6 }, interact: { x: -32.0, z: -19.7, range: 1.7, facing: 0.2 },
 };
 SEWER_DOCS.push(SEWER_NOTE);

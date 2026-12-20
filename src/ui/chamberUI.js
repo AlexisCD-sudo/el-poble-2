@@ -18,8 +18,11 @@ const HIT_R = 0.085; const CAM_D = 0.95; const ZOOM_S = 0.45;   // radi d'encert
 const P = CHAM2.pent; const FACE_X = P.x - 0.075 - 0.02;      // pla on són els discs (x)
 const nodeYZ = (n) => { const [u, v] = CHAM2.graph.nodes[n]; return [P.y + P.size / 2 - v * P.size, P.z + (u - 0.5) * P.size]; };
 const smooth = (t) => t * t * (3 - 2 * t);
+// Fase Z3: estadístiques de la pantalla final (puri i provable)
+export function fmtTime(sec) { const t = Math.max(0, Math.floor(sec || 0)); const h = Math.floor(t / 3600); const m = Math.floor((t % 3600) / 60); const s = t % 60; return h ? `${h} h ${m} min` : `${m} min ${s} s`; }
+const safeStats = (f) => { try { const x = f(); return x && Array.isArray(x.collectibles) && Array.isArray(x.documents) ? x : null; } catch (e) { return null; } };
 
-export function createChamberUI({ puzzle, doc = (typeof document !== 'undefined' ? document : null), read, force, message = () => '', getView } = {}) {
+export function createChamberUI({ puzzle, doc = (typeof document !== 'undefined' ? document : null), read, force, message = () => '', getView, getStats = null } = {}) {
   const cham = puzzle.cham; const slide = cham.slide; const G = CHAM2.graph;
   let kind = null; let frozen = null; let orig = null; let root = null; let cv = null; let cx = null; let line = null; let endEl = null; let curEl = null; let hintEl = null; let dirty = true; let after = null; let lastMsg = '';
   let sel = 0; let tIdx = 0; let hover = 0; let endT = 0; let zoomT = 0; let sx = 0; let sy = 0;     // sx, sy: cursor virtual en píxels de pantalla
@@ -60,7 +63,10 @@ export function createChamberUI({ puzzle, doc = (typeof document !== 'undefined'
     ensure(); endT = 0; if (!endEl) return; endEl.style.display = 'block'; endEl.style.opacity = '0'; endEl.innerHTML = '';
     const box = doc.createElement('div'); box.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(86vw,760px);'; endEl.appendChild(box);
     const add = (txt, css) => { const d = doc.createElement('div'); d.style.cssText = css; d.textContent = txt; box.appendChild(d); };
-    for (const l of END_TEXT.lines) add(l, 'margin:0 0 18px;'); add(END_TEXT.title, 'margin:26px 0 6px;color:#f2d27a;'); add(END_TEXT.sub, 'opacity:0.8;'); add(END_TEXT.close, `margin-top:30px;font-size:${PIXEL_GRID * 0.9}px;opacity:0.6;`);
+    for (const l of END_TEXT.lines) add(l, 'margin:0 0 12px;'); add(END_TEXT.title, 'margin:16px 0 4px;color:#f2d27a;'); add(END_TEXT.sub, 'opacity:0.8;');
+    const st = getStats ? safeStats(getStats) : null;   // Fase Z3: estadístiques de la partida
+    if (st) { const sm = `font-size:${Math.round(PIXEL_GRID * 0.8)}px;margin:0 0 3px;`; add('Estadístiques', 'margin:16px 0 6px;color:#f2d27a;'); add(`Temps de joc: ${fmtTime(st.seconds)}`, sm); add(`Col·leccionables trobats: ${st.collectibles[0]} de ${st.collectibles[1]}`, sm); add(`Documents trobats: ${st.documents[0]} de ${st.documents[1]}`, sm); }
+    add(END_TEXT.close, `margin-top:18px;font-size:${PIXEL_GRID * 0.9}px;opacity:0.6;`);
   }
   function open(k) {
     kind = k; cham.setUIOpen(true); const p = read(); const f = FOREST_PATH.fire; orig = { x: p.x, z: p.z, feetY: p.feetY, eyeY: p.eyeY, level: p.level, yaw: p.yaw, pitch: p.pitch };

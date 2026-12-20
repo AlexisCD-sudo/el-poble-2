@@ -55,6 +55,20 @@ export function createFinale({ timing = FINALE_TIMING, data = FINALE, well = MAN
       { name: 'fadeIn', d: T.fadeIn }, { name: 'climbWell', d: T.climbWell }, { name: 'outFade', d: T.outFade }, { name: 'outHold', d: T.outHold }, { name: 'outIn', d: T.outIn },
     ];
   }
+  const buildDescend = () => [{ name: 'dFade', d: T.descendFade || 0.9 }, { name: 'dHold', d: T.descendHold || 0.6 }, { name: 'dIn', d: T.descendIn || 0.9 }];
+  // Fase Z: baixar per la tapa (cinemàtica curta: fosc, apareix al peu de l'escala de la sala final, es clareja). Torna a la fase 'ready' (es pot tornar a pujar).
+  function frameDescend(time) {
+    const loc = locate(segs, time); if (!loc) return true;
+    const { seg, t } = loc; const k = seg.d > 0 ? t / seg.d : 1; const C = data.climbStart;
+    if (loc.i !== lastSeg) { lastSeg = loc.i; events.push({ type: 'segment', name: seg.name }); }
+    out.lock = true; out.flashlight = true; out.lightScale = 1; out.fill = 0; out.shaft = false; setShow(false, false, true); out.show.lid = seg.name === 'dFade';
+    if (seg.name === 'dFade') {
+      const eye = from.eye - 0.5 * smooth(k); setPose(from.x, from.z, eye, from.yaw, lerp(from.pitch, 0.5, smooth(k)), 0); out.mask = smooth(k);
+      const want = Math.floor(k * 4); while (rungsGiven < want) { rungsGiven++; events.push({ type: 'rung' }); }
+    } else if (seg.name === 'dHold') { setPose(C.x, C.z, data.floorY + EYE, C.yaw, 0.1, -1); out.mask = 1; }
+    else { setPose(C.x, C.z, data.floorY + EYE, C.yaw, 0.05, -1); out.mask = 1 - smooth(k); }
+    return time >= total(segs);
+  }
   const total = (s) => s.reduce((a, q) => a + q.d, 0);
 
   // Dóna els «clics» de l'escala: un cada `rungEvery` metres pujats.
@@ -119,8 +133,8 @@ export function createFinale({ timing = FINALE_TIMING, data = FINALE, well = MAN
   const api = {
     out,
     get phase() { return phase; },
-    get busy() { return phase === 'seq' || phase === 'climb'; },
-    get persisted() { return phase === 'ready' || phase === 'climb' || phase === 'done'; },   // què es desa: la seqüència ja s'ha vist
+    get busy() { return phase === 'seq' || phase === 'climb' || phase === 'descend'; },
+    get persisted() { return phase === 'ready' || phase === 'climb' || phase === 'descend' || phase === 'done'; },   // què es desa: la seqüència ja s'ha vist
     get ladderUsable() { return phase === 'ready'; },
     // Carregar una partida: el senyalador desat + on és el jugador (a la sala o al jardí). Anul·la qualsevol seqüència en curs.
     restore(done, pose) {
@@ -132,9 +146,14 @@ export function createFinale({ timing = FINALE_TIMING, data = FINALE, well = MAN
       if (phase !== 'ready') return false;
       phase = 'climb'; clock = 0; lastSeg = -1; climbed = 0; rungsGiven = 0; eyeNow = 0; from = { x, z, yaw, pitch }; segs = buildClimb(); return true;
     },
+    // E a la tapa oberta (Fase Z): només amb el jugador al jardí (fase 'done').
+    startDescend(x, z, yaw, pitch, eye = EYE) {
+      if (phase !== 'done') return false;
+      phase = 'descend'; clock = 0; lastSeg = -1; rungsGiven = 0; from = { x, z, yaw, pitch, eye }; segs = buildDescend(); return true;
+    },
     // Si l'excepció de dibuix o qualsevol altre error trenca el fotograma: allibera el control i deixa l'escala a lloc (mai no queda encallat).
     abort() {
-      if (phase === 'seq') { phase = 'ready'; } else if (phase === 'climb') { phase = 'done'; }
+      if (phase === 'seq') { phase = 'ready'; } else if (phase === 'climb') { phase = 'done'; } else if (phase === 'descend') { phase = 'ready'; }
       segs = null; reset(); setShow(false, false, phase !== 'idle');
     },
     // ctx: { dt, x, z, feetY, doorOpen }
@@ -155,6 +174,11 @@ export function createFinale({ timing = FINALE_TIMING, data = FINALE, well = MAN
       if (phase === 'climb') {
         clock += step;
         if (frameClimb(clock)) { phase = 'done'; segs = null; reset(); setShow(false, false, true); events.push({ type: 'done' }); }
+        return out;
+      }
+      if (phase === 'descend') {
+        clock += step;
+        if (frameDescend(clock)) { phase = 'ready'; segs = null; reset(); setShow(false, false, true); events.push({ type: 'ready' }); }
         return out;
       }
       reset(); setShow(false, false, true);    // 'ready' / 'done': sense control forçat

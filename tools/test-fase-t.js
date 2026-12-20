@@ -253,7 +253,7 @@ test('main.js: ≤ 998 línies i connecta el director, el forat del pou i els co
   const up = m.slice(m.indexOf('function updatePlayer')); expect(up.indexOf('finaleDir.update(dt)') > 0 && up.indexOf('finaleDir.update(dt)') < up.indexOf('camera.rotation.y = yaw'), 'el director ha d\'anar abans d\'aplicar la rotació');
 });
 test('fitxers protegits intactes (hash) i fitxers prohibits sense tocar', () => {
-  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': '2cd89e581fd968c6', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': 'ccf8194ec265c64a', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'eac40b62604122d9' };
+  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': 'b34da576f00cfbf2', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': '3fb05d1df09f7596', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'b02419f628512c5b' };
   for (const [p, h] of Object.entries(H)) expect(sha(p) === h, `${p} modificat`);
   expect(!/sewer|clavegu/i.test(read('../src/world/belfryData.js') + read('../src/player/belfry.js')), 'belfry amb traces de sewer');
 });

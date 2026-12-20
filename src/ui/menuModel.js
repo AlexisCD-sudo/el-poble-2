@@ -28,6 +28,19 @@ export function inventorySummary(entries) {
   return n === 0 ? `Cap clau de ${entries.length}` : `${n} de ${entries.length} claus`;   // el zero no té glif a la font del joc
 }
 
+// Fase Z3: objectes col·leccionables (rellotge, medalla…). Els no trobats no revelen ni el nom ni la pista.
+export const UNKNOWN_OBJECT = { name: 'Objecte desconegut', description: 'Encara no has trobat aquest objecte.' };
+export function collectibleEntries(defs, foundIds) {
+  const found = new Set(foundIds);
+  return defs.map((d) => (found.has(d.id)
+    ? { id: d.id, kind: d.kind, name: d.name, description: d.found, collected: true }
+    : { id: d.id, kind: null, name: UNKNOWN_OBJECT.name, description: UNKNOWN_OBJECT.description, collected: false }));
+}
+export function collectibleSummary(entries) {
+  const n = entries.filter((e) => e.collected).length;
+  return n === 0 ? `Cap objecte de ${entries.length}` : `${n} de ${entries.length} objectes`;
+}
+
 // Documents: només els descoberts (res dels que no). `docs` = documents.list().
 export function documentEntries(docs) {
   return docs.map((d) => ({ id: d.id, title: d.title, source: d.source, text: d.text, symbols: d.symbols || [] }));

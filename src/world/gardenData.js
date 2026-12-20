@@ -114,21 +114,60 @@ export const FOREST_PATH = {
   clearing: { x: -18.3, z: -49.5, r: 6.5 }, fire: { x: -18.3, z: -50.2 }, entranceDeg: 26,     // clariana circular; la foguera és una mica més al fons
   trigger: 3.2, lightRange: 15,
 };
-// --- Fase Y: el TANCAT del bosc (mur d'arbres units que no deixen passar) i l'easter egg de l'ou d'estruç ---
-// Rectangle que envolta el camí, la clariana i els avets més llunyans. El costat sud es tanca contra la paret nord de la cambra (el pas entre l'arbre i el mur és de 0).
-// L'est (x −6) queda a 2 m de l'església (x −4). Tot el que hi ha dins té el terra de bosc (Forest-floor); fora, el jugador no pot arribar.
-export const FOREST_ENCLOSURE = { xMin: -36, xMax: -6, zMin: -70, zMax: -17.6, spacing: 1.4, treeR: 0.75, chamberGap: { xMin: -20.7, xMax: -14.1 } };
-export function enclosurePoles() {
-  const E = FOREST_ENCLOSURE; const out = [];
-  const line = (x0, z0, x1, z1) => { const len = Math.hypot(x1 - x0, z1 - z0); const n = Math.max(1, Math.ceil(len / E.spacing)); for (let k = 0; k <= n; k++) { const t = k / n; out.push([x0 + (x1 - x0) * t, z0 + (z1 - z0) * t]); } };
-  line(E.xMin, E.zMax, E.chamberGap.xMin, E.zMax); line(E.chamberGap.xMax, E.zMax, E.xMax, E.zMax);
-  line(E.xMin, E.zMax, E.xMin, E.zMin); line(E.xMin, E.zMin, E.xMax, E.zMin); line(E.xMax, E.zMin, E.xMax, E.zMax);
-  return out.filter(([x, z], i) => !out.slice(0, i).some(([a, b]) => Math.hypot(a - x, b - z) < 0.3));
+// Fase Z: rectangle que ocupa el poble, el cementiri i el jardí (marge ≈ 8 m): FORA d'ell el terra de base (blau) es cobreix amb terra de bosc (garden.js, 'Forest-outer-ground').
+export const GROUND_OUTER_HOLES = [
+  // jardí + casa HA + campanar + església (amb el pou de l'escala de la cripta) + cementiri + poble: el contorn passa SEMPRE per dins del gruix dels murs (comprovat a test-fase-z3)
+  [[-26.2, -12.2], [-12.2, -12.2], [-12.2, -8.9], [-6.9, -8.9], [-6.9, -12.9], [-3.9, -12.9], [-3.9, -20.9], [-1.7, -20.9], [-1.7, -27.5], [1.7, -27.5], [1.7, -20.9], [3.9, -20.9], [3.9, -34.3], [28.3, -34.3], [28.3, 29.3], [-15.2, 29.3], [-15.2, -3.2], [-26.2, -3.2]],
+  // cambra del puzle del pentàgon (per dins dels seus murs; la franja de fora, al costat i darrere, és terra verd del bosc)
+  [[-20.2, -16.8], [-14.6, -16.8], [-14.6, -12.4], [-20.2, -12.4]],
+];   // Fase Z3: tot el que queda fora d'aquests contorns té el terra verd del bosc (mai el terra blau de base)
+// --- Fase Y/Z: el TANCAT del bosc (mur d'arbres units que no deixen passar) i l'easter egg de l'ou d'estruç ---
+// Fase Z: el tancat és un polígon IRREGULAR i molt més ample que el camí (≈ 55 × 75 m): entre el camí i el mur hi ha un bosc que es pot recórrer (arbres escampats amb
+// espais entre ells) i només al límit hi ha la renglera d'arbres junts que no deixa passar. El costat sud es tanca contra la paret nord de la cambra; l'est queda lluny de l'església.
+export const FOREST_ENCLOSURE = {
+  poly: [[-20.7, -17.6], [-33, -18.2], [-46, -21], [-55, -30], [-59, -44], [-58, -60], [-54, -74], [-45, -85], [-31, -91], [-17, -90], [-8, -81], [-2, -68], [-1, -52], [-2.5, -38], [-6.5, -27], [-7, -17.6], [-14.1, -17.6]],
+  spacing: 1.2, treeR: 0.75, chamberGap: { xMin: -20.7, xMax: -14.1 }, zMax: -17.6,
+};
+const _hash = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+const _segDist = (x, z, a, b) => { const dx = b[0] - a[0]; const dz = b[1] - a[1]; const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz))); return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t); };
+// Dins del polígon, a més de `m` metres de la renglera (m < 0: també una franja de fora).
+export function inEnclosure(x, z, m = 0) {
+  const P = FOREST_ENCLOSURE.poly; let inside = false; let d = Infinity;
+  for (let i = 0, k = P.length - 1; i < P.length; k = i++) {
+    const a = P[i]; const b = P[k]; if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside;
+    d = Math.min(d, _segDist(x, z, a, b));
+  }
+  return inside ? d > m : -d > m;
 }
-export const inEnclosure = (x, z, m = 0) => x > FOREST_ENCLOSURE.xMin + m && x < FOREST_ENCLOSURE.xMax - m && z > FOREST_ENCLOSURE.zMin + m && z < FOREST_ENCLOSURE.zMax - m;
-export const EASTER_EGG = { id: 'GAR-EGG', x: -31.5, z: -63.5, range: 1.9, prompt: 'E - examinar l\'ou', title: 'Ou d\'estruç', text: 'Ou d\'estruç. Si has arribat fins aquí, és que en saps un ou!' };
+let _poles = null;
+export function enclosurePoles() {
+  if (_poles) return _poles;
+  const E = FOREST_ENCLOSURE; const P = E.poly; const out = []; let n = 0;
+  for (let i = 0; i < P.length - 1; i++) {   // la darrera aresta (cap a la cambra) no du arbres: la tanca la paret
+    const a = P[i]; const b = P[i + 1]; const len = Math.hypot(b[0] - a[0], b[1] - a[1]); const nx = -(b[1] - a[1]) / len; const nz = (b[0] - a[0]) / len; let u = i === 0 ? 0 : 0.6;
+    for (; u <= len; u += E.spacing * (0.9 + 0.2 * _hash(n + 1))) { const o = (_hash(n + 7) - 0.5) * 0.5; out.push([a[0] + ((b[0] - a[0]) * u) / len + nx * o, a[1] + ((b[1] - a[1]) * u) / len + nz * o]); n++; }
+    out.push([b[0], b[1]]);
+  }
+  _poles = out.filter(([x, z], i) => !out.slice(0, i).some(([c, d]) => Math.hypot(c - x, d - z) < 0.5)); return _poles;
+}
+export const EASTER_EGG = { id: 'GAR-EGG', x: -47, z: -70, range: 1.9, prompt: 'E - examinar l\'ou', title: 'Ou d\'estruç', text: 'Ou d\'estruç. Si has arribat fins aquí, és que en saps un ou!' };
+// Arbres del bosc interior (Fase Z): els laterals i els de la clariana de sempre + arbres escampats a l'atzar (separats ≥ 4 m: s'hi passa entre mig) fins a la renglera.
+// Tots tenen un tronc amb col·lisió petita (GAR-FT-i). Deterministes. Es deixen lliures: el camí, la clariana i el niu de l'ou.
+let _trees = null;
+export function forestTrees() {
+  if (_trees) return _trees;
+  const C = FOREST_PATH.clearing; const out = []; let seed = 1;
+  const rnd = () => _hash(seed++ * 1.37);
+  const okBase = (x, z) => inEnclosure(x, z, 2.6) && distToPath(x, z) > FOREST_PATH.wallOff + 1.6 && Math.hypot(x - C.x, z - C.z) > C.r + 2.2 && Math.hypot(x - EASTER_EGG.x, z - EASTER_EGG.z) > 3.4;
+  for (let k = 0; k < 9000 && out.length < 420; k++) {
+    const b = FOREST_ENCLOSURE.poly; const x = -60 + rnd() * 60; const z = -92 + rnd() * 74;
+    if (!okBase(x, z)) continue;
+    if (out.some(([a, c]) => Math.hypot(a - x, c - z) < 4.0)) continue; out.push([x, z]);
+  }
+  _trees = out; return out;
+}
 export const END_TEXT = {
-  lines: ['El foc cruix a la nit i et deixa escalfar les mans.', 'Darrere teu el poble s\'esvaeix a la boira, i amb ell la cadira, el monjo i la porta de les rodes. Algú va deixar aquest foc encès perquè arribessis.'],
+  lines: ['El foc cruix a la nit i et deixa escalfar les mans.', 'Has sortit. Darrere teu, el poble s\'esvaeix a la boira amb tot el que hi va passar. Algú ha deixat aquest foc encès fa poques hores. No ets l\'únic que ha escapat del poble.'],
   title: 'Fi de la primera part', sub: 'Continuarà...', close: 'E - tornar a la clariana',
 };
 // distància d'un punt a l'eix del camí (m) i a la clariana: per retirar-hi els avets del bosc i per les proves
@@ -149,13 +188,18 @@ export function pathTorches() {
   for (let i = 4, k = 0; i < S.length; i += 5, k++) { const q = S[i]; const sd = k % 2 ? 1 : -1; out.push({ x: q.x + q.nx * sd * (F.halfW + 0.45), z: q.z + q.nz * sd * (F.halfW + 0.45) }); }
   return out;
 }
-export function pathPoles() {
-  const F = FOREST_PATH; const poles = []; const C = F.clearing;
-  for (const p of pathSamples(F.spacing)) for (const sd of [-1, 1]) poles.push([p.x + p.nx * sd * F.wallOff, p.z + p.nz * sd * F.wallOff]);
+// Fase Z3: el mur d'avets del camí ja no és continu: només hi ha un avet (amb col·lisió) cada ≈ 3,2 m i, a mig camí entre dos avets, un ARBUST BAIX que es pot trepitjar (sense col·lisió).
+// Així l'espai lliure entre troncs és de ≈ 2,1 m (el jugador fa 0,7 m) i el jugador pot sortir del camí per qualsevol lloc. `pathPoles()` = avets; `pathBushes()` = arbusts.
+function pathRing() {
+  const F = FOREST_PATH; const C = F.clearing; const poles = []; const bushes = [];
+  const PS = pathSamples(F.spacing); PS.forEach((p, i) => { for (const sd of [-1, 1]) { const q = [p.x + p.nx * sd * F.wallOff, p.z + p.nz * sd * F.wallOff]; (i % 2 === 0 ? poles : bushes).push(q); } });
   const last = F.line[F.line.length - 1]; const entr = Math.atan2(last[1] - C.z, last[0] - C.x); const gap = (F.entranceDeg * Math.PI) / 180; const R = C.r + 0.3; const n = Math.round((2 * Math.PI * R) / F.spacing);
-  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; let d = Math.abs(a - entr) % (Math.PI * 2); d = Math.min(d, Math.PI * 2 - d); if (d < gap) continue; poles.push([C.x + Math.cos(a) * R, C.z + Math.sin(a) * R]); }
-  return poles;
+  for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2; let d = Math.abs(a - entr) % (Math.PI * 2); d = Math.min(d, Math.PI * 2 - d); if (d < gap) continue; (k % 2 === 0 ? poles : bushes).push([C.x + Math.cos(a) * R, C.z + Math.sin(a) * R]); }
+  const kept = []; for (const q of poles) { if (kept.some((k) => Math.hypot(k[0] - q[0], k[1] - q[1]) < 2.6)) bushes.push(q); else kept.push(q); }   // mai dos avets a menys de 2,6 m (passa el jugador)
+  return { poles: kept, bushes };
 }
+export function pathPoles() { return pathRing().poles; }
+export function pathBushes() { return pathRing().bushes; }
 
 export const PUZZLE = {
   note: { x: -24.9, z: -10.5 },         // paper a la caixa podrida (GARDEN_CRATE)
@@ -167,8 +211,8 @@ export const PUZZLE = {
 
 // Textos (català, sense xifres: la font del joc no té el zero)
 export const PUZZLE_TEXT = {
-  note: 'Un paper humit, amb lletra tremolosa: «La galleda va al pou, i la clau torna on l\'aigua no arriba. El pany és sota l\'ull del rasclet.»',
-  bucket: 'Una galleda de fusta, podrida però sencera. Encara aguantaria aigua.',
+  note: 'Un paper humit, amb lletra tremolosa: «No trobo la galleda del pou ni la clau del jardí.»',
+  bucket: 'Una galleda de fusta, podrida però sencera. Sembla que és la de treure aigua del pou.',
   wellEmpty: 'El pou és fondíssim. Del travesser penja una corda amb l\'extrem tallat: hi falta alguna cosa per lligar-hi.',
   tie: 'Lligues la galleda a la corda amb un nus ben fet.',
   lower: 'Deixes anar la corda. La galleda s\'enfonsa a la foscor... i es sent un plof molt avall.',
@@ -177,7 +221,7 @@ export const PUZZLE_TEXT = {
   key: 'Has agafat una clau de ferro. Al cap té gravat un rasclet molt petit.',
   stone: 'Una pedra del mur que balla. Darrere hi ha un forat amb forma de pany, ple de rovell.',
   open: 'La clau gira amb un clic sord. Dins el mur alguna cosa pesada s\'enfonsa, i un tros de paret baixa lentament cap a terra.',
-  diary: 'Diari del jardiner: «Ho vaig amagar tot aquí baix perquè ell no ho trobés. Cada nit sento una cadira que rasca el terra, allà sota, sota el pou. Qui llegeixi això: no tornis a obrir mai la porta de les rodes.»',
+  diary: 'Diari del jardiner: "Vaig amagar aquí baix claus perquè ningú no pogués fugir. Moltes nits sento una cadira que rasca el terra de les clavegueres i veig una llum al bosc".'
 };
 
 // Forat quadrat al pla del terra (main.js → createGroundGeometry) perquè el pas del pou es vegi de debò des de dalt. L'anell de pedra (r 0,85–1,25) tapa els racons.
@@ -217,7 +261,8 @@ export function gardenColliders(make) {
   add(C.sacks.id, { type: 'circle', cx: C.sacks.x, cz: C.sacks.z, radius: C.sacks.r });
   add('GAR-DOOR2', { type: 'rect', xMin: C.door2.xMin, xMax: C.door2.xMax, zMin: C.door2.zMin, zMax: C.door2.zMax });   // Fase V: la 2a porta secreta (s'apaga quan ha baixat)
   pathPoles().forEach(([x, z], i) => add(`GAR-PATH-${i}`, { type: 'circle', cx: x, cz: z, radius: FOREST_PATH.poleR }));   // troncs a banda i banda del camí i al voltant de la clariana
-  enclosurePoles().forEach(([x, z], i) => add(`GAR-ENC-${i}`, { type: 'circle', cx: x, cz: z, radius: FOREST_ENCLOSURE.treeR }));   // Fase Y: el mur d'arbres del tancat
+  enclosurePoles().forEach(([x, z], i) => add(`GAR-ENC-${i}`, { type: 'circle', cx: x, cz: z, radius: FOREST_ENCLOSURE.treeR }));
+  forestTrees().forEach(([x, z], i) => add(`GAR-FT-${i}`, { type: 'circle', cx: x, cz: z, radius: 0.36 }));   // Fase Z: troncs del bosc interior   // Fase Y: el mur d'arbres del tancat
   add(EASTER_EGG.id, { type: 'circle', cx: EASTER_EGG.x, cz: EASTER_EGG.z, radius: 0.3 });
   add('GAR-FIRE', { type: 'circle', cx: FOREST_PATH.fire.x, cz: FOREST_PATH.fire.z, radius: 0.75 });
   const S = SWING;
@@ -259,6 +304,7 @@ export const FINALE_TIMING = {
   lamp: 0.6,             // fracció de la llum puntual de la sala que torna a les fases de llum tènue (abans 0,22)
   flick: 0.12,           // fosa ràpida d'entrada/sortida de la foscor
   // pujada
+  descendFade: 0.9, descendHold: 0.6, descendIn: 0.9,   // Fase Z: baixar de nou per la tapa (negre → sala de les clavegueres)
   approach: 0.8, climbRoom: 3.2, fadeOut: 0.7, blackHold: 0.6, fadeIn: 0.8, climbWell: 3.4, outFade: 0.55, outHold: 0.45, outIn: 0.9,
   roomEyeStart: -3.3, roomEyeEnd: -2.4, wellEyeStart: -2.4, wellEyeEnd: -0.35,
   boomLead: 0.12,        // s: des que comença la darrera foscor (i el so del cop) fins que apareix l'escala. Ajusta-ho al moment del «boom» dins finale-cop.mp3
@@ -285,6 +331,7 @@ export const SCARE_AUDIO = { sting: { id: 'finaleCop', vol: 0.7, dur: 2.4 } };
 export const FINALE_TEXT = {
   climb: 'E - pujar per l\'escala',
   blocked: 'Encara no.',
+  descend: 'E - baixar per la tapa',   // Fase Z: tornar a les clavegueres des del jardí
 };
 
 // Zona (rectangle) del jardí per a la validació de partides (saveGame): només s'hi pot ser si la seqüència s'ha acabat.

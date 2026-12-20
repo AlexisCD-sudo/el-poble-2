@@ -11,7 +11,7 @@
 // =====================================================================
 import * as THREE from 'three';
 import { drawDigits, digitsWidth } from '../ui/pixelDigits.js';
-import { GARDEN, WELL, MANHOLE, GARDEN_TREES, SWING, FINALE, GARDEN_CRATE, FINALE_LIGHT, CHAMBER, PUZZLE, CHAM2, FOREST_PATH, FOREST_ENCLOSURE, EASTER_EGG, enclosurePoles, inEnclosure, pathSamples, pathPoles, pathTorches, distToPath } from './gardenData.js';
+import { GARDEN, WELL, MANHOLE, GARDEN_TREES, SWING, FINALE, GARDEN_CRATE, FINALE_LIGHT, CHAMBER, PUZZLE, CHAM2, FOREST_PATH, GROUND_OUTER_HOLES, FOREST_ENCLOSURE, EASTER_EGG, enclosurePoles, forestTrees, inEnclosure, pathSamples, pathPoles, pathBushes, pathTorches, distToPath } from './gardenData.js';
 
 const pick = (a, r) => a[Math.floor(r() * a.length)];
 const DRY = [0xc8b884, 0xb8a874, 0xd0c090, 0xa89a6c];       // herba seca (multiplica el verd de la textura)
@@ -336,23 +336,36 @@ export function buildGarden({ mats, parent, H }) {
   { const forest = makeGroup('GardenForestPath', 'GAR-FP'); const fb = new Builder(forest, mats, 7390); const fr = fb.rnd;
     // Fase W (retoc): terra estable i sense solapaments: UNA malla de quadrícula (sense cap triangle superposat) amb la mateixa textura de terra que el cementiri i el jardí (mats.soil, color per vèrtex):
     // sendera i clariana de terra, i herba fosca sota els avets. Cobreix tota la zona (no queden forats).
-    { const x0 = -38; const x1 = -4.5; const z0 = -74; const z1 = -17.2; const cell = 0.6; const nx = Math.round((x1 - x0) / cell); const nz = Math.round((z1 - z0) / cell); const pos = []; const uv = []; const col = []; const idx = [];
+    { const x0 = -62; const x1 = -0.5; const z0 = -93; const z1 = -17.2; const cell = 0.75;   // Fase Z: terra del bosc a tot el tancat (polígon irregular, vegeu inEnclosure)
+       const nx = Math.round((x1 - x0) / cell); const nz = Math.round((z1 - z0) / cell); const pos = []; const uv = []; const col = []; const idx = [];
       const DIRT = [0.84, 0.74, 0.6]; const GRASS = [0.36, 0.5, 0.28];
-      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * cell; const z = z0 + j * cell; const dp = Math.min(distToPath(x, z), Math.hypot(x - FC.x, z - FC.z) - FC.r * 0.72); const t = Math.max(0, Math.min(1, (dp - FP.halfW) / 1.3)); const gs = t * t * (3 - 2 * t); const f = 0.82 + 0.18 * Math.abs(Math.sin(x * 12.9898 + z * 78.233)); const edge = 0.7 + 0.3 * Math.min(1, Math.min(x - x0, x1 - x, z - z0, z1 - z) / 2);
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const x = x0 + i * cell; const z = z0 + j * cell; const dp = Math.min(distToPath(x, z), Math.hypot(x - FC.x, z - FC.z) - FC.r * 0.72); const t = Math.max(0, Math.min(1, (dp - FP.halfW) / 1.3)); const gs = t * t * (3 - 2 * t); const f = 0.82 + 0.18 * Math.abs(Math.sin(x * 12.9898 + z * 78.233)); const edge = inEnclosure(x, z, 2) ? 1 : inEnclosure(x, z, 0) ? 0.85 : 0.7;
         pos.push(x, 0.035, z); uv.push(x / 2, z / 2); col.push(...DIRT.map((d, q) => (d * (1 - gs) + GRASS[q] * gs) * f * edge)); }
-      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a2 = j * (nx + 1) + i; idx.push(a2, a2 + nx + 1, a2 + 1, a2 + 1, a2 + nx + 1, a2 + nx + 2); }
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const cxq = x0 + (i + 0.5) * cell; const czq = z0 + (j + 0.5) * cell; if (!inEnclosure(cxq, czq, -2.2) || (cxq > -4.5 && czq > -22)) continue;   // només dins el tancat (i mai sota l'església)
+        const a2 = j * (nx + 1) + i; idx.push(a2, a2 + nx + 1, a2 + 1, a2 + 1, a2 + nx + 1, a2 + nx + 2); }
       const fg = new THREE.BufferGeometry(); fg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); fg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); fg.setIndex(idx);
       const fmat = new THREE.MeshLambertMaterial({ map: mats.soil.map, vertexColors: true, emissive: 0x2e2a1e, emissiveMap: mats.soil.map, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); disposables.push(fmat);   // Fase W: base lluminosa (llum de lluna) perquè el camí no quedi negre
-      const fm = new THREE.Mesh(fg, fmat); fm.name = 'Forest-floor'; fm.receiveShadow = true; forest.add(fm); }
+      const fm = new THREE.Mesh(fg, fmat); fm.name = 'Forest-floor'; fm.receiveShadow = true; forest.add(fm);
+      // Fase Z: terra EXTERIOR — tot el que hi ha fora del poble (i es veu entre els arbres del bosc o per sobre del tancat) té el color i la textura del bosc, no el terra blau de base.
+      // Anell pla (200×200 + marge) amb un forat rectangular que cobreix el poble, el cementiri i el jardí; una mica per sobre del terra base (y 0,012) i per sota del terra del bosc (0,035).
+      { const sh = new THREE.Shape(); const H = 130; sh.moveTo(-H, -H); sh.lineTo(H, -H); sh.lineTo(H, H); sh.lineTo(-H, H); sh.lineTo(-H, -H);
+        for (const poly of GROUND_OUTER_HOLES) { const hp = new THREE.Path(); poly.forEach(([hx, hz], q) => { if (q === 0) hp.moveTo(hx, -hz); else hp.lineTo(hx, -hz); }); hp.closePath(); sh.holes.push(hp); }
+        const og = new THREE.ShapeGeometry(sh); og.rotateX(-Math.PI / 2); const op = og.attributes.position; const ouv = []; const ocol = [];
+        for (let k = 0; k < op.count; k++) { op.setY(k, 0.012); ouv.push(op.getX(k) / 2, op.getZ(k) / 2); ocol.push(0.3, 0.42, 0.24); }
+        og.setAttribute('uv', new THREE.Float32BufferAttribute(ouv, 2)); og.setAttribute('color', new THREE.Float32BufferAttribute(ocol, 3)); disposables.push(og);
+        const omat = fmat.clone(); omat.polygonOffset = false; omat.receiveShadow = false; disposables.push(omat);   // Z2: material propi, empès cap enrere perquè mai tapi el terra del bosc
+        const om = new THREE.Mesh(og, omat); om.name = 'Forest-outer-ground'; om.receiveShadow = false; forest.add(om); } }
+    for (const [x, z] of pathBushes()) { const R2 = 0.42 + fr() * 0.3; const g1 = [0x5a7a48, 0x4e6e3e, 0x66804c, 0x587040][Math.floor(fr() * 4)];   // Fase Z3: arbust baix trepitjable (sense col·lisió) entre dos avets
+      fb.add('pine', new THREE.SphereGeometry(R2, 6, 5), x, R2 * 0.55, z, { tint: jit(g1, 0.12, fr), sy: 0.7 }); fb.add('pine', new THREE.SphereGeometry(R2 * 0.7, 6, 5), x + (fr() - 0.5) * 0.5, R2 * 0.42, z + (fr() - 0.5) * 0.5, { tint: jit(g1, 0.12, fr), sy: 0.75 });
+      for (let c = 0; c < 2; c++) fb.add('grass', new THREE.PlaneGeometry(0.7, 0.55), x + (fr() - 0.5) * 0.6, 0.28, z + (fr() - 0.5) * 0.6, { tint: jit(g1, 0.1, fr), rotY: c * Math.PI / 2 + fr() * 1.5 }); }
     for (const [x, z] of pathPoles()) { const h = 5.2 + fr() * 3.2; const t = (c) => jit(c, 0.16, fr);
       fb.add('bark', new THREE.CylinderGeometry(0.22, 0.32, h * 0.55, 6), x, h * 0.275, z, { tint: t(0x6a5a50) });
       for (let c = 0; c < 4; c++) { const f = c / 3; fb.add('pine', new THREE.ConeGeometry((1.8 - f * 1.2) * (h / 8.5), h * 0.34 * (1 - f * 0.25), 7), x + (fr() - 0.5) * 0.15, h * 0.3 + f * h * 0.5, z + (fr() - 0.5) * 0.15, { tint: t(0x6a7a72), rotY: fr() * 6 }); } }
     // Fase W (retoc): bosc més ric al voltant del camí ample — una segona filera d'avets més enllà dels troncs (el fons deixa de ser buit), arbustos, falgueres, herba alta i algunes pedres
-    { const pine2 = (x, z) => { const h = 6 + fr() * 4; const t = (c) => jit(c, 0.16, fr); fb.add('bark', new THREE.CylinderGeometry(0.22, 0.32, h * 0.55, 6), x, h * 0.275, z, { tint: t(0x6a5a50) });
-        for (let c = 0; c < 4; c++) { const f = c / 3; fb.add('pine', new THREE.ConeGeometry((1.8 - f * 1.2) * (h / 8.5), h * 0.34 * (1 - f * 0.25), 7), x + (fr() - 0.5) * 0.15, h * 0.3 + f * h * 0.5, z + (fr() - 0.5) * 0.15, { tint: t(0x6a7a72), rotY: fr() * 6 }); } };
+    { const pine2 = (x, z) => { const h = 6 + fr() * 4; const t = (c) => jit(c, 0.16, fr); fb.add('bark', new THREE.CylinderGeometry(0.22, 0.32, h * 0.55, 5), x, h * 0.275, z, { tint: t(0x6a5a50) });
+        for (let c = 0; c < 3; c++) { const f = c / 2; fb.add('pine', new THREE.ConeGeometry((1.8 - f * 1.2) * (h / 8.5), h * 0.4 * (1 - f * 0.25), 6), x + (fr() - 0.5) * 0.15, h * 0.3 + f * h * 0.5, z + (fr() - 0.5) * 0.15, { tint: t(0x6a7a72), rotY: fr() * 6 }); } };
       const GRN = [0x5a7a48, 0x4e6e3e, 0x66804c, 0x587040]; const gp = (a) => a[Math.floor(fr() * a.length)];
-      for (const q of pathSamples(2.6)) for (const sd of [-1, 1]) { const off = FP.wallOff + 3.4 + fr() * 6; const x = q.x + q.nx * sd * off + (fr() - 0.5) * 1.2; const z = q.z + q.nz * sd * off + (fr() - 0.5) * 1.2; if (inEnclosure(x, z, 1.4) && distToPath(x, z) > FP.wallOff + 2.6 && Math.hypot(x - FC.x, z - FC.z) > FC.r + 3) pine2(x, z); }
-      for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2 + fr() * 0.3; const R = FC.r + 4.5 + fr() * 3; const x = FC.x + Math.cos(a) * R; const z = FC.z + Math.sin(a) * R; if (inEnclosure(x, z, 1.4) && distToPath(x, z) > FP.wallOff + 1.5) pine2(x, z); }
+      for (const [x, z] of forestTrees()) pine2(x, z);   // Fase Z: el bosc interior (laterals, clariana i fins a la renglera): arbres escampats amb col·lisió de tronc (GAR-FT-i) i espais entre mig
       for (const q of pathSamples(1.1)) for (const sd of [-1, 1]) { const u = FP.halfW + 0.2 + fr() * (FP.wallOff - FP.halfW + 1.8); const x = q.x + q.nx * sd * u; const z = q.z + q.nz * sd * u; const k = fr();
         if (k < 0.34) { for (let c = 0; c < 2; c++) fb.add('grass', new THREE.PlaneGeometry(0.8, 0.72), x, 0.36, z, { tint: jit(gp(GRN), 0.1, fr), rotY: c * Math.PI / 2 + fr() * 1.5 }); }
         else if (k < 0.5) { const s2 = 0.9 + fr() * 0.5; for (let c = 0; c < 3; c++) fb.add('leaves', new THREE.PlaneGeometry(s2, s2 * 0.8), x, s2 * 0.4, z, { tint: jit(0x3e5e34, 0.12, fr), rotY: c * Math.PI / 3 + fr() * 0.6 }); }
@@ -360,9 +373,9 @@ export function buildGarden({ mats, parent, H }) {
         else if (k < 0.62) fb.add('stone', new THREE.DodecahedronGeometry(0.2 + fr() * 0.18, 0), x, 0.1, z, { tint: jit(0x70747c, 0.1, fr), sy: 0.65, rotY: fr() * 6 }); }
       for (let k = 0; k < 40; k++) { const a = fr() * Math.PI * 2; const R = 1 + fr() * (FC.r + 2); const x = FC.x + Math.cos(a) * R; const z = FC.z + Math.sin(a) * R; if (Math.hypot(x - FF.x, z - FF.z) < 1.3 || (R < FC.r - 0.6 && fr() < 0.55)) continue; fb.add('grass', new THREE.PlaneGeometry(0.7, 0.63), x, 0.32, z, { tint: jit(gp(GRN), 0.1, fr), rotY: fr() * 3 }); } }
     // Fase Y: el tancat — mur contigu d'avets alts (el tronc i tres cons, 6 cares) que envolta el bosc; el seu collider (GAR-ENC-i) no deixa passar. Més enllà no hi ha terra de bosc.
-    for (const [x, z] of enclosurePoles()) { const h = 8 + fr() * 3.5; const t = (c) => jit(c, 0.16, fr);
+    for (const [x, z] of enclosurePoles()) { const h = 8 + fr() * 3.5; const t = (c) => jit(c, 0.16, fr); const nearCh = z > -19.5 && x > -23.5 && x < -11.5;   // Fase Z: els dos arbres vora la cambra no li entren a dins amb la copa
       fb.add('bark', new THREE.CylinderGeometry(0.24, 0.34, h * 0.5, 5), x, h * 0.25, z, { tint: t(0x5a4c44) });
-      for (let c = 0; c < 3; c++) { const f = c / 2; fb.add('pine', new THREE.ConeGeometry((2.1 - f * 1.2) * (h / 9), h * 0.4 * (1 - f * 0.2), 6), x + (fr() - 0.5) * 0.2, h * 0.28 + f * h * 0.42, z + (fr() - 0.5) * 0.2, { tint: t(0x5e6e66), rotY: fr() * 6 }); } }
+      for (let c = 0; c < 3; c++) { const f = c / 2; fb.add('pine', new THREE.ConeGeometry((2.1 - f * 1.2) * (h / 9) * (nearCh ? 0.3 : 1), h * 0.4 * (1 - f * 0.2), 6), x + (fr() - 0.5) * 0.2, h * 0.28 + f * h * 0.42, z + (fr() - 0.5) * 0.2, { tint: t(0x5e6e66), rotY: fr() * 6 }); } }
     // Fase Y: el niu de l'ou d'estruç (easter egg): un petit cercle de terra nua amb pedres, herba seca i l'ou gros, clar.
     { const E = EASTER_EGG; fb.add('earth', new THREE.CircleGeometry(0.9, 10).rotateX(-Math.PI / 2), E.x, 0.045, E.z, { tint: 0x8a7a5e });
       for (let k = 0; k < 7; k++) { const a = (k / 7) * Math.PI * 2 + fr() * 0.4; fb.add('stone', new THREE.DodecahedronGeometry(0.1 + fr() * 0.07, 0), E.x + Math.cos(a) * 0.62, 0.06, E.z + Math.sin(a) * 0.62, { tint: jit(0x70747c, 0.1, fr), sy: 0.7 }); }

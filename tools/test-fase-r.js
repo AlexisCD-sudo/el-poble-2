@@ -167,7 +167,7 @@ test('E1 carta i quadern: mateix format que els documents del poble, dins del le
   const r = createReader([...NARRATIVE_DOCS, ...SEWER_DOCS], { onRead() {} }); expect(typeof r.open === 'function', 'lector');
 });
 test('E2 el text no és gaire explícit: no diu «lluna → gota → flama» ni cita els forats pel nom; l\'ordre es dedueix', () => {
-  const t = SEWER_DOCS.map((d) => d.text).join(' ').toLowerCase(); expect(!/lluna.*gota.*flama|primer la lluna/.test(t), 'massa explícit'); expect(/de nit/.test(t) && /neteja/.test(t) && /consumeix/.test(t), 'pistes presents'); expect(/tres/.test(t), 'tres rodes');
+  const t = SEWER_DOCS.map((d) => d.text).join(' ').toLowerCase(); expect(!/lluna.*gota.*flama|primer la lluna/.test(t), 'massa explícit'); expect(/petit/.test(t) && /gran/.test(t), 'pistes presents'); expect(/tres/.test(t), 'tres rodes');
 });
 
 console.log('F. Desat');
@@ -204,7 +204,7 @@ test('G3 main.js: ≤ 998 línies, clavegueres connectades (col·lisions, terres
   expect(m.indexOf('createSewer(colliders') > m.indexOf('createBelfry(colliders') && m.indexOf('createSewer(colliders') < m.indexOf('createFloors('), 'ordre');
 });
 test('G4 fitxers protegits intactes (layout, documents narratius, portes, UI) i cap fitxer d\'àudio ni de puzle modificat per aquesta fase', () => {
-  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': '2cd89e581fd968c6', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': 'ccf8194ec265c64a', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'eac40b62604122d9' };
+  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': 'b34da576f00cfbf2', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': '3fb05d1df09f7596', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'b02419f628512c5b' };
   for (const [f, h] of Object.entries(H)) expect(sha(f) === h, `${f} ha canviat`);
 });
 test('G5 la baixada passa pel replà que ja existia: belfryData.js i belfry.js no s\'han modificat (només s\'hi afegeix per fora)', () => {
@@ -225,7 +225,7 @@ test('H2 la nota bruta és a terra davant la reixa, explica el que cal i no té 
   const n = SEWER_DOCS.find((d) => d.id === 'doc-fosser-nota'); expect(n && n.kind === 'note' && n.dirty && !n.support, 'nota'); expect(n.place.y < SEWER.floorY + 0.05, 'a terra');
   expect(n.place.z > BELL_GATE.zMax && n.place.z < BELL_GATE.zMax + 1.6 && n.place.x > BELL_GATE.xMin && n.place.x < BELL_GATE.xMax, 'davant la reixa');
   expect(/campanes/.test(n.text) && /tres/.test(n.text) && n.text.length < 260, 'curta i clara'); for (const d of SEWER_DOCS) expect(!/0/.test(d.text + d.title + d.date), `${d.id}: xifra 0`);
-  expect(/dibuixat el camí/.test(SEWER_DOCS[0].text), 'carta');
+  expect(/dibuixat la cripta/.test(SEWER_DOCS[0].text), 'carta');
 });
 test('H3 laberint més complex: noves sales, un bucle i cap sala sense accés; les rodes tenen mides diferents', () => {
   expect(SEWER_AREAS.length >= 15 && SEWER_AREAS.some((a) => a.id === 'S-C') && SEWER_AREAS.some((a) => a.id === 'S-LOOP'), 'àrees noves');
@@ -415,7 +415,7 @@ test('S-6 gotera: so nou, poc freqüent i només a les clavegueres', () => {
   const m = read('../src/main.js'); expect(/drips\.update\(gdt, feetY < SEWER_DRIP_Y\)\) cryptSounds\.play\('drip'\)/.test(m), 'connectat (temps de joc: en pausa no sona)');
 });
 test('S-7 res més no ha canviat: fitxers protegits intactes', () => {
-  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': '2cd89e581fd968c6', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': 'ccf8194ec265c64a', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'eac40b62604122d9' };
+  const H = { '../src/world/layout.js': '2f405f53a39d43ec', '../src/world/narrativeDocs.js': 'b34da576f00cfbf2', '../src/player/documents.js': '61ec408ec513ee4a', '../src/player/doors.js': '4676cf831d67da45', '../src/player/houseDoors.js': '9b072ca67d65ff3c', '../src/ui/theme.js': '5ff8b950c29d0fd4', '../src/ui/titleScreen.js': '27a7f32f24d0f9c1', '../src/ui/pauseMenu.js': '3fb05d1df09f7596', '../src/ui/noteView.js': 'df771830fe9010ce', '../src/ui/menuModel.js': 'b02419f628512c5b' };
   for (const [f, h] of Object.entries(H)) expect(sha(f) === h, `${f} modificat`);
 });
 

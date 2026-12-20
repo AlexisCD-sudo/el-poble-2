@@ -7,13 +7,13 @@
 // Lògica pura (sense Three.js ni DOM); les portes les mou main.js amb `progress(id)` i el so s'injecta (`sfx.play`).
 import { DOOR_INTERACTION } from './interactions.js';
 
-export const CABINET_TIMING = { openSeconds: 0.7, front: 0.55 };   // front = distància (m) del punt d'interacció davant la cara de l'armari
+export const CABINET_TIMING = { openSeconds: 0.7, front: 0.1 };   // front = distància (m) del punt d'interacció davant la cara de l'armari (Fase Z3: gairebé a la cara; amb 0,55 el punt quedava DARRERE del jugador quan era just davant i l'armari no s'obria)
 const FACE = { south: [0, 1], north: [0, -1], east: [1, 0], west: [-1, 0] };
-export const CABINET_TEXT = { open: 'Obres l\'armari. Està buit.', close: 'Tanques l\'armari.' };
+export const CABINET_TEXT = { open: 'Obres l\'armari. Està buit.', openFull: 'Obres l\'armari.', close: 'Tanques l\'armari.' };
 
 export function cabinetItems(furniture) { return furniture.filter((q) => q.type === 'cabinet'); }
 
-export function createCabinets({ furniture, sfx = null, timing = CABINET_TIMING, coneDeg = DOOR_INTERACTION.coneDeg } = {}) {
+export function createCabinets({ furniture, sfx = null, isEmpty = () => true, timing = CABINET_TIMING, coneDeg = DOOR_INTERACTION.coneDeg } = {}) {
   const coneCos = Math.cos((coneDeg / 2) * Math.PI / 180);
   const items = cabinetItems(furniture); const state = {}; const msg = { text: '', ttl: 0 };
   const say = (t) => { msg.text = t; msg.ttl = 3; };
@@ -26,7 +26,7 @@ export function createCabinets({ furniture, sfx = null, timing = CABINET_TIMING,
     const x = cx + n[0] * (half + timing.front); const z = cz + n[1] * (half + timing.front);   // punt davant les portes
     const st = state[it.id] = { open: false, p: 0 };
     const common = { x, z, range: DOOR_INTERACTION.maxDistance, facing: 0.35, nearFree: 1.1, priority: 0.25, spatial: { maxDistance: DOOR_INTERACTION.maxDistance, coneCos, level, baseY: 0, maxDy: DOOR_INTERACTION.maxDy, nearFree: 1.1 } };
-    targets.push({ ...common, id: `CAB-OPEN-${it.id}`, enabled: () => !st.open, prompt: () => 'E - obrir l\'armari', use() { st.open = true; say(CABINET_TEXT.open); play(); return null; } });
+    targets.push({ ...common, id: `CAB-OPEN-${it.id}`, enabled: () => !st.open, prompt: () => 'E - obrir l\'armari', use() { st.open = true; say(isEmpty(it.id) ? CABINET_TEXT.open : CABINET_TEXT.openFull); play(); return null; } });
     targets.push({ ...common, id: `CAB-CLOSE-${it.id}`, enabled: () => st.open, prompt: () => 'E - tancar l\'armari', use() { st.open = false; say(CABINET_TEXT.close); play(); return null; } });
   }
   return {

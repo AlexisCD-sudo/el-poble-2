@@ -39,6 +39,7 @@ export function captureState(ctx) {
     state: ctx.gameplay.snapshot(),
     documents: ctx.documents.snapshot(),
     map: ctx.mapProgress.snapshot(),
+    ...(ctx.extras ? { extras: ctx.extras.snapshot() } : {}),   // Fase Z3: col·leccionables trobats i temps de partida (camp opcional)
   };
 }
 
@@ -205,6 +206,12 @@ export function validateSave(data, defs) {
   if (!isObj(mp) || !Array.isArray(mp.discovered) || !Array.isArray(mp.visited)
     || ![...mp.discovered, ...mp.visited].every((z) => typeof z === 'string' && defs.zoneIds.includes(z))) bad('mapa invàlid');
 
+  // extres (Fase Z3): camp opcional (partides anteriors = cap col·leccionable, 0 s). defs.collectibleIds = ids vàlids
+  if (data.extras !== undefined) {
+    const ex = data.extras;
+    if (!isObj(ex) || !Array.isArray(ex.collectibles) || !ex.collectibles.every((c) => typeof c === 'string' && (defs.collectibleIds || []).includes(c)) || !uniq(ex.collectibles) || !isNum(ex.playSeconds) || ex.playSeconds < 0 || ex.playSeconds > 8.64e7) bad('extres invàlids');
+  }
+
   return { ok: errors.length === 0, errors };
 }
 
@@ -214,17 +221,18 @@ export function validateSave(data, defs) {
 export function applyState(ctx, data, defs) {
   const v = validateSave(data, defs);
   if (!v.ok) return { ok: false, error: 'La partida desada no és vàlida i no s\'ha carregat.', errors: v.errors };
-  const before = { pose: ctx.getPose(), state: ctx.gameplay.snapshot(), documents: ctx.documents.snapshot(), map: ctx.mapProgress.snapshot() };
+  const before = { pose: ctx.getPose(), state: ctx.gameplay.snapshot(), documents: ctx.documents.snapshot(), map: ctx.mapProgress.snapshot(), extras: ctx.extras ? ctx.extras.snapshot() : undefined };
   const put = (d) => {
     ctx.gameplay.restore(d.state);
     ctx.documents.restore(d.documents);
     if (d.state.crypt && d.state.crypt.noteSeen) ctx.documents.discover(defs.noteDocumentId);
     ctx.mapProgress.restore(d.map);
+    if (ctx.extras) ctx.extras.restore(d.extras || { collectibles: [], playSeconds: 0 });
     if (ctx.afterRestore) ctx.afterRestore();   // p. ex. obrir/tancar el pas de la cripta segons la porta secreta (cryptAccess.sync)
     ctx.setPose(d.pose);
   };
   try {
-    put({ state: data.state, documents: data.documents, map: data.map, pose: data.player });
+    put({ state: data.state, documents: data.documents, map: data.map, pose: data.player, extras: data.extras });
     const p = data.player;
     if (!isPositionFree(p.x, p.z, ctx.radius, ctx.colliders, 1e-4, p.level)) throw new Error('posició ocupada');
   } catch (e) {
